@@ -1,5 +1,11 @@
 import { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import {
+  ClipboardList, Users, Package, Wallet, ShoppingCart, Smartphone,
+  ShieldCheck, Handshake, ChartNoAxesCombined, Link2, ShieldAlert,
+  Calculator, Rocket, Clock, Wrench, Zap, Store, Globe, Check, X,
+  ChevronDown, Layers, ArrowRight
+} from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import itechCloudIcon from '../assets/itechcloud-icon.svg'
 import './LandingPage.css'
@@ -10,18 +16,18 @@ import './LandingPage.css'
 
 // ── Dados dos módulos ────────────────────────────────────────────
 const MODULES = [
-  { icon: '🛠️', name: 'Ordens de Serviço', desc: 'Abertura, acompanhamento e histórico completo de OS com QR Code.' },
-  { icon: '👥', name: 'Clientes', desc: 'Cadastro, histórico de serviços e conta de pendências por cliente.' },
-  { icon: '📦', name: 'Estoque', desc: 'Controle de entrada e saída de peças e acessórios com alertas.' },
-  { icon: '💰', name: 'Financeiro', desc: 'Histórico financeiro mensal e visão completa das movimentações.' },
-  { icon: '🛒', name: 'Venda de Caixa', desc: 'PDV rápido para venda de acessórios e produtos no balcão.' },
-  { icon: '📱', name: 'Venda de Aparelho', desc: 'Registro completo da compra e venda de smartphones e tablets.' },
-  { icon: '🛡️', name: 'Garantias', desc: 'Controle das garantias emitidas e alertas de vencimento.' },
-  { icon: '🤝', name: 'Pendentes (Fiado)', desc: 'Gestão de contas a receber e controle de fiados por cliente.' },
-  { icon: '📊', name: 'Dashboard', desc: 'Visão executiva em tempo real: receita, OS, estoque e metas.' },
-  { icon: '🔗', name: 'Acompanhamento Público', desc: 'Link exclusivo para o cliente consultar o status da sua OS.' },
-  { icon: '🧪', name: 'Removedor de Vírus', desc: 'Ferramenta ADB para limpeza de vírus e malware via USB.' },
-  { icon: '🎬', name: 'Calculadora de Peças', desc: 'Calcula valor de frontais e peças com margem configurável.' },
+  { Icon: ClipboardList, name: 'Ordens de Serviço', desc: 'Abertura, acompanhamento e histórico completo de OS com QR Code.', accent: true },
+  { Icon: Users, name: 'Clientes', desc: 'Cadastro, histórico de serviços e conta de pendências por cliente.' },
+  { Icon: Package, name: 'Estoque', desc: 'Controle de entrada e saída de peças e acessórios com alertas.' },
+  { Icon: Wallet, name: 'Financeiro', desc: 'Histórico financeiro mensal e visão completa das movimentações.', accent: true },
+  { Icon: ShoppingCart, name: 'Venda de Caixa', desc: 'PDV rápido para venda de acessórios e produtos no balcão.' },
+  { Icon: Smartphone, name: 'Venda de Aparelho', desc: 'Registro completo da compra e venda de smartphones e tablets.' },
+  { Icon: ShieldCheck, name: 'Garantias', desc: 'Controle das garantias emitidas e alertas de vencimento.' },
+  { Icon: Handshake, name: 'Pendentes (Fiado)', desc: 'Gestão de contas a receber e controle de fiados por cliente.' },
+  { Icon: ChartNoAxesCombined, name: 'Dashboard', desc: 'Visão executiva em tempo real: receita, OS, estoque e metas.', wide: true },
+  { Icon: Link2, name: 'Acompanhamento Público', desc: 'Link exclusivo para o cliente consultar o status da sua OS.', wide: true },
+  { Icon: ShieldAlert, name: 'Removedor de Vírus', desc: 'Ferramenta ADB para limpeza de vírus e malware via USB.' },
+  { Icon: Calculator, name: 'Calculadora de Peças', desc: 'Calcula valor de frontais e peças com margem configurável.' },
 ]
 
 // ── FAQ ──────────────────────────────────────────────────────────
@@ -153,7 +159,7 @@ function LandingHero({ scrollTo }) {
         <div className="lp-hero-inner">
           <div>
             <div className="lp-hero-badge">
-              <span>🚀</span> Sistema completo para assistência técnica
+              <Rocket size={14} strokeWidth={1.75} className="text-[#FFBE0B]" /> Sistema completo para assistência técnica
             </div>
             <h1 className="lp-hero-title">
               Gestão profissional para sua <span className="accent">loja de celulares</span>
@@ -243,39 +249,41 @@ function LandingHero({ scrollTo }) {
   )
 }
 
-// ── Modules ──────────────────────────────────────────────────────
+// ── Modules (Bento Grid) ─────────────────────────────────────────
 function LandingModules() {
-  const prefersReducedMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
-  return (
-    <>
-      <section className="lp-section py-10 px-4">
-        <div className="lp-container">
-          <div className="w-full max-w-[520px] aspect-square mx-auto rounded-3xl overflow-hidden border border-white/10 shadow-2xl bg-[#EFECE6]">
-            {prefersReducedMotion ? (
-              <img
-                src="/motion/preview.png"
-                alt="Demonstração visual do iTech Cloud"
-                className="w-full h-full object-cover"
-                loading="lazy"
-              />
-            ) : (
-              <video
-                src="/motion/itech-motion-experience.mp4"
-                poster="/motion/preview.png"
-                autoPlay
-                muted
-                loop
-                playsInline
-                preload="metadata"
-                aria-label="Demonstração animada do iTech Cloud"
-                className="w-full h-full object-cover"
-              />
-            )}
-          </div>
-        </div>
-      </section>
+  const gridRef = useRef(null)
+  const [visible, setVisible] = useState(false)
+  const [waveOffset, setWaveOffset] = useState({ x: 0, y: 0 })
 
-      <section id="modulos" className="lp-section lp-modules">
+  useEffect(() => {
+    const el = gridRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setVisible(true)
+      return
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setVisible(true)
+          observer.disconnect()
+        }
+      },
+      { threshold: 0.12 }
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  const handlePointerMove = (e) => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return
+    const rect = e.currentTarget.getBoundingClientRect()
+    const x = ((e.clientX - rect.left) / rect.width - 0.5) * 14
+    const y = ((e.clientY - rect.top) / rect.height - 0.5) * 10
+    setWaveOffset({ x, y })
+  }
+
+  return (
+    <section id="modulos" className="lp-section lp-modules">
       <div className="lp-container">
         <div className="lp-modules-head">
           <span className="lp-section-label">Módulos do sistema</span>
@@ -284,23 +292,96 @@ function LandingModules() {
             Cada módulo foi desenvolvido com base nas necessidades reais de lojas de celulares e assistência técnica.
           </p>
         </div>
-        <div className="lp-modules-grid">
-          {MODULES.map((m) => (
-            <Link
-              key={m.name}
-              to="/dashboard"
-              className="lp-module-card"
-              style={{ textDecoration: 'none', color: 'inherit', display: 'block' }}
+
+        <div ref={gridRef} className="lp-bento-grid">
+          {/* Cartão de destaque animado (inspirado no Feature 28) */}
+          <div
+            className={`lp-bento-hero lp-reveal${visible ? ' is-visible' : ''}`}
+            onMouseMove={handlePointerMove}
+            onMouseLeave={() => setWaveOffset({ x: 0, y: 0 })}
+          >
+            <svg
+              aria-hidden="true"
+              className="lp-bento-waves"
+              viewBox="0 0 600 400"
+              preserveAspectRatio="none"
+              style={{ transform: `translate3d(${waveOffset.x}px, ${waveOffset.y}px, 0)` }}
             >
-              <div className="lp-module-icon">{m.icon}</div>
-              <p className="lp-module-name">{m.name}</p>
-              <p className="lp-module-desc">{m.desc}</p>
-            </Link>
-          ))}
+              <path
+                className="lp-bento-wave-path"
+                d="M-40 270 C 120 210, 260 330, 420 245 C 510 198, 570 220, 640 250"
+                fill="none"
+                stroke="rgba(255,255,255,0.08)"
+                strokeWidth="1.5"
+              />
+              <path
+                className="lp-bento-wave-path slow"
+                d="M-40 310 C 140 250, 280 360, 450 285 C 530 248, 580 270, 640 295"
+                fill="none"
+                stroke="rgba(255,190,11,0.22)"
+                strokeWidth="1.5"
+              />
+              <path
+                className="lp-bento-wave-path"
+                d="M-40 350 C 150 290, 310 385, 480 325 C 550 300, 595 315, 640 335"
+                fill="none"
+                stroke="rgba(255,255,255,0.05)"
+                strokeWidth="1.2"
+              />
+            </svg>
+
+            <div className="lp-bento-hero-top">
+              <div className="lp-bento-icon-box accent">
+                <Layers size={20} strokeWidth={1.75} />
+              </div>
+              <span className="lp-bento-hero-badge">
+                <Zap size={12} strokeWidth={2} /> Central Integrada
+              </span>
+            </div>
+
+            <div className="lp-bento-hero-body">
+              <h3 className="lp-bento-hero-title">
+                Controle completo da sua assistência técnica em um só lugar
+              </h3>
+              <p className="lp-bento-hero-desc">
+                Da entrada do aparelho na bancada à baixa de peças, vendas no balcão, garantias e fechamento financeiro com isolamento multi-tenant.
+              </p>
+              <div className="lp-bento-pills">
+                <span className="lp-bento-pill">
+                  <ClipboardList size={12} strokeWidth={1.75} className="text-[#FFBE0B]" /> OS + QR Code
+                </span>
+                <span className="lp-bento-pill">
+                  <Package size={12} strokeWidth={1.75} className="text-[#FFBE0B]" /> Estoque Integrado
+                </span>
+                <span className="lp-bento-pill">
+                  <ShieldCheck size={12} strokeWidth={1.75} className="text-[#FFBE0B]" /> Multi-Tenant Seguro
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {MODULES.map((m, idx) => {
+            const Icon = m.Icon
+            return (
+              <Link
+                key={m.name}
+                to="/dashboard"
+                className={`lp-bento-card${m.wide ? ' wide' : ''} lp-reveal${visible ? ' is-visible' : ''}`}
+                style={{ transitionDelay: `${Math.min((idx + 1) * 45, 450)}ms` }}
+              >
+                <div className={`lp-bento-icon-box${m.accent ? ' accent' : ''}`}>
+                  <Icon size={20} strokeWidth={1.75} />
+                </div>
+                <div>
+                  <p className="lp-bento-card-title">{m.name}</p>
+                  <p className="lp-bento-card-desc">{m.desc}</p>
+                </div>
+              </Link>
+            )
+          })}
         </div>
       </div>
     </section>
-    </>
   )
 }
 
@@ -319,7 +400,9 @@ function LandingFeatures() {
       ],
       visual: (
         <div className="lp-feature-visual">
-          <div className="lp-feature-visual-title">📋 Ordens de Serviço — Hoje</div>
+          <div className="lp-feature-visual-title flex items-center gap-2">
+            <ClipboardList size={15} strokeWidth={1.75} className="text-[#FFBE0B]" /> Ordens de Serviço — Hoje
+          </div>
           {[
             { label: 'Em andamento', pct: 75, val: '18' },
             { label: 'Aguardando', pct: 40, val: '9' },
@@ -334,9 +417,9 @@ function LandingFeatures() {
             </div>
           ))}
           <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-            <span className="lp-fv-pill green">✓ Garantia ativa</span>
-            <span className="lp-fv-pill yellow">⏳ Peça aguardada</span>
-            <span className="lp-fv-pill blue">🔧 Em reparo</span>
+            <span className="lp-fv-pill green inline-flex items-center gap-1"><Check size={12} strokeWidth={2} /> Garantia ativa</span>
+            <span className="lp-fv-pill yellow inline-flex items-center gap-1"><Clock size={12} strokeWidth={2} /> Peça aguardada</span>
+            <span className="lp-fv-pill blue inline-flex items-center gap-1"><Wrench size={12} strokeWidth={2} /> Em reparo</span>
           </div>
         </div>
       ),
@@ -354,7 +437,9 @@ function LandingFeatures() {
       reverse: true,
       visual: (
         <div className="lp-feature-visual">
-          <div className="lp-feature-visual-title">📦 Estoque — Situação atual</div>
+          <div className="lp-feature-visual-title flex items-center gap-2">
+            <Package size={15} strokeWidth={1.75} className="text-[#FFBE0B]" /> Estoque — Situação atual
+          </div>
           {[
             { label: 'Tela iPhone 13', status: 'Normal', cls: 'green', qty: '12 un.' },
             { label: 'Bateria Samsung A54', status: 'Baixo', cls: 'red', qty: '2 un.' },
@@ -385,7 +470,9 @@ function LandingFeatures() {
       ],
       visual: (
         <div className="lp-feature-visual">
-          <div className="lp-feature-visual-title">💰 Resumo Financeiro — Novembro</div>
+          <div className="lp-feature-visual-title flex items-center gap-2">
+            <Wallet size={15} strokeWidth={1.75} className="text-[#FFBE0B]" /> Resumo Financeiro — Novembro
+          </div>
           {[
             { label: 'Receita OS', pct: 80, val: 'R$6.200', color: '#22c55e' },
             { label: 'Venda Caixa', pct: 45, val: 'R$3.400', color: '#FFBE0B' },
@@ -420,7 +507,9 @@ function LandingFeatures() {
       visual: (
         <div className="lp-feature-visual" style={{ alignItems: 'center', justifyContent: 'center' }}>
           <div style={{ textAlign: 'center', marginBottom: 16 }}>
-            <div style={{ fontSize: 48, marginBottom: 8 }}>📲</div>
+            <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-[#FFBE0B]/10 border border-[#FFBE0B]/25 text-[#FFBE0B] mb-2">
+              <Smartphone size={24} strokeWidth={1.75} />
+            </div>
             <div style={{ fontSize: 15, fontWeight: 700, color: '#fff', marginBottom: 4 }}>Acompanhamento da OS #1042</div>
             <div style={{ fontSize: 12, color: '#6b7280', fontFamily: 'monospace' }}>
               itechcloud.app/acompanhamento/os/1042
@@ -551,8 +640,8 @@ function LandingBenefits() {
                 ].map(([sit, bad, good]) => (
                   <tr key={sit}>
                     <td>{sit}</td>
-                    <td className="bad">✗ {bad}</td>
-                    <td className="good">✓ {good}</td>
+                    <td className="bad"><span className="inline-flex items-center gap-1"><X size={13} strokeWidth={2} /> {bad}</span></td>
+                    <td className="good"><span className="inline-flex items-center gap-1"><Check size={13} strokeWidth={2} /> {good}</span></td>
                   </tr>
                 ))}
               </tbody>
@@ -561,20 +650,25 @@ function LandingBenefits() {
 
           <div className="lp-benefit-cards">
             {[
-              { icon: '⚡', title: 'Mais agilidade no atendimento', desc: 'Abra uma OS em segundos. Encontre qualquer cliente ou aparelho com uma busca rápida.' },
-              { icon: '📈', title: 'Visão clara do seu negócio', desc: 'Dashboard com faturamento, OS abertas e indicadores do mês. Decisões baseadas em dados.' },
-              { icon: '🔗', title: 'Cliente sempre informado', desc: 'O cliente recebe um QR Code para acompanhar a OS. Menos ligações, mais satisfação.' },
-              { icon: '🏪', title: 'Isolamento por loja', desc: 'Cada loja possui seus próprios dados, usuários e configurações completamente isolados.' },
-              { icon: '📲', title: 'Acesso de qualquer lugar', desc: 'Sistema 100% web. Acesse do celular, tablet ou computador, de qualquer lugar com internet.' },
-            ].map((b) => (
-              <div key={b.title} className="lp-benefit-card">
-                <span className="lp-benefit-icon">{b.icon}</span>
-                <div>
-                  <p className="lp-benefit-card-title">{b.title}</p>
-                  <p className="lp-benefit-card-desc">{b.desc}</p>
+              { Icon: Zap, title: 'Mais agilidade no atendimento', desc: 'Abra uma OS em segundos. Encontre qualquer cliente ou aparelho com uma busca rápida.' },
+              { Icon: ChartNoAxesCombined, title: 'Visão clara do seu negócio', desc: 'Dashboard com faturamento, OS abertas e indicadores do mês. Decisões baseadas em dados.' },
+              { Icon: Link2, title: 'Cliente sempre informado', desc: 'O cliente recebe um QR Code para acompanhar a OS. Menos ligações, mais satisfação.' },
+              { Icon: Store, title: 'Isolamento por loja', desc: 'Cada loja possui seus próprios dados, usuários e configurações completamente isolados.' },
+              { Icon: Globe, title: 'Acesso de qualquer lugar', desc: 'Sistema 100% web. Acesse do celular, tablet ou computador, de qualquer lugar com internet.' },
+            ].map((b) => {
+              const Icon = b.Icon
+              return (
+                <div key={b.title} className="lp-benefit-card">
+                  <span className="lp-bento-icon-box accent shrink-0">
+                    <Icon size={18} strokeWidth={1.75} />
+                  </span>
+                  <div>
+                    <p className="lp-benefit-card-title">{b.title}</p>
+                    <p className="lp-benefit-card-desc">{b.desc}</p>
+                  </div>
                 </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         </div>
       </div>
@@ -629,7 +723,9 @@ function LandingSecurity() {
           </div>
 
           <div className="lp-security-visual">
-            <div className="lp-security-shield">🛡️</div>
+            <div className="lp-security-shield inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-[#FFBE0B]/10 border border-[#FFBE0B]/25 text-[#FFBE0B]">
+              <ShieldCheck size={28} strokeWidth={1.75} />
+            </div>
             <p className="lp-security-visual-title">Verificações de segurança</p>
             <div className="lp-security-checks">
               {[
@@ -641,7 +737,7 @@ function LandingSecurity() {
                 'Sessão expirada automaticamente',
               ].map((c) => (
                 <div key={c} className="lp-security-check">
-                  <div className="lp-security-check-icon">✓</div>
+                  <div className="lp-security-check-icon"><Check size={12} strokeWidth={2.5} /></div>
                   <span className="lp-security-check-text">{c}</span>
                 </div>
               ))}
@@ -680,7 +776,7 @@ function LandingFAQ() {
                   onClick={() => setOpenIdx(openIdx === i ? null : i)}
                 >
                   {item.q}
-                  <div className="lp-faq-chevron">▾</div>
+                  <div className="lp-faq-chevron"><ChevronDown size={16} strokeWidth={1.75} /></div>
                 </div>
                 <div className="lp-faq-answer">
                   <div className="lp-faq-answer-inner">{item.a}</div>

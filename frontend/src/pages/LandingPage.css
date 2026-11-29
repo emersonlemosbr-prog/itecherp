@@ -5,7 +5,7 @@
 
 /* ---------- Reset / Base ---------- */
 .lp-root {
-  font-family: 'Inter', sans-serif;
+  font-family: 'Geist', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   background: #0a0a0a;
   color: #ffffff;
   scroll-behavior: smooth;
@@ -43,7 +43,8 @@
 }
 
 .lp-section-title {
-  font-family: 'Sora', sans-serif;
+  font-family: 'Geist', 'Sora', sans-serif;
+  letter-spacing: -0.025em;
   font-size: clamp(28px, 4vw, 42px);
   font-weight: 800;
   line-height: 1.15;
@@ -115,7 +116,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: 'Sora', sans-serif;
+  font-family: 'Geist', 'Sora', sans-serif;
+  letter-spacing: -0.025em;
   font-weight: 800;
   font-size: 16px;
   color: #0a0a0a;
@@ -124,7 +126,8 @@
 }
 
 .lp-nav-logo-text {
-  font-family: 'Sora', sans-serif;
+  font-family: 'Geist', 'Sora', sans-serif;
+  letter-spacing: -0.025em;
   font-weight: 700;
   font-size: 17px;
   color: #fff;
@@ -314,7 +317,8 @@
 }
 
 .lp-hero-title {
-  font-family: 'Sora', sans-serif;
+  font-family: 'Geist', 'Sora', sans-serif;
+  letter-spacing: -0.025em;
   font-size: clamp(36px, 5.5vw, 60px);
   font-weight: 800;
   line-height: 1.1;
@@ -367,7 +371,8 @@
 }
 
 .lp-stat-value {
-  font-family: 'Sora', sans-serif;
+  font-family: 'Geist', 'Sora', sans-serif;
+  letter-spacing: -0.025em;
   font-size: 26px;
   font-weight: 800;
   color: #fff;
@@ -548,10 +553,219 @@
   margin: 0 auto;
 }
 
-.lp-modules-grid {
+/* ---------- Bento Modules (Feature 28 Inspired) ---------- */
+.lp-bento-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
+}
+
+.lp-bento-hero {
+  position: relative;
+  grid-column: span 2;
+  grid-row: span 2;
+  background: #0A0A0A;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 20px;
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 340px;
+  overflow: hidden;
+  transition: border-color 0.3s ease, transform 0.3s ease;
+}
+
+.lp-bento-hero:hover {
+  border-color: rgba(255, 190, 11, 0.35);
+}
+
+.lp-bento-waves {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.9;
+  transition: transform 0.25s ease-out;
+}
+
+.lp-bento-wave-path {
+  animation: lpWaveFloat 11s ease-in-out infinite;
+  transform-origin: center;
+}
+
+.lp-bento-wave-path.slow {
+  animation-duration: 15s;
+  animation-direction: reverse;
+}
+
+@keyframes lpWaveFloat {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(-18px, 6px, 0); }
+}
+
+.lp-bento-hero-top {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.lp-bento-hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 190, 11, 0.12);
+  border: 1px solid rgba(255, 190, 11, 0.28);
+  color: #FFBE0B;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.lp-bento-hero-body {
+  position: relative;
+  z-index: 2;
+  margin-top: 40px;
+}
+
+.lp-bento-hero-title {
+  font-size: clamp(22px, 2.5vw, 28px);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: #FFFFFF;
+  margin: 0 0 10px;
+  line-height: 1.2;
+}
+
+.lp-bento-hero-desc {
+  font-size: 14px;
+  line-height: 1.6;
+  color: #A1A1AA;
+  margin: 0 0 18px;
+  max-width: 42ch;
+}
+
+.lp-bento-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lp-bento-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #E4E4E7;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.lp-bento-card {
+  background: #111111;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 18px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 162px;
+  text-decoration: none;
+  color: inherit;
+  transition: border-color 0.25s ease, transform 0.25s ease, background-color 0.25s ease;
+}
+
+.lp-bento-card.wide {
+  grid-column: span 2;
+}
+
+.lp-bento-card:hover {
+  border-color: rgba(255, 190, 11, 0.32);
+  background: #141416;
+  transform: translateY(-2px);
+}
+
+.lp-bento-icon-box {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #E4E4E7;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.25s ease, border-color 0.25s ease, background-color 0.25s ease;
+}
+
+.lp-bento-card:hover .lp-bento-icon-box,
+.lp-bento-icon-box.accent {
+  color: #FFBE0B;
+  background: rgba(255, 190, 11, 0.1);
+  border-color: rgba(255, 190, 11, 0.25);
+}
+
+.lp-bento-card-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #FFFFFF;
+  margin: 0 0 6px;
+  letter-spacing: -0.015em;
+}
+
+.lp-bento-card-desc {
+  font-size: 13px;
+  color: #9CA3AF;
+  line-height: 1.5;
+  margin: 0;
+}
+
+/* Staggered viewport entrance */
+.lp-reveal {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lp-reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-bento-wave-path { animation: none; }
+  .lp-reveal { opacity: 1; transform: none; transition: none; }
+  .lp-bento-card:hover { transform: none; }
+}
+
+@media (max-width: 1024px) {
+  .lp-bento-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .lp-bento-grid {
+    grid-template-columns: 1fr;
+  }
+  .lp-bento-hero,
+  .lp-bento-card.wide {
+    grid-column: span 1;
+    grid-row: span 1;
+  }
+  .lp-bento-hero {
+    min-height: 280px;
+    padding: 22px;
+  }
 }
 
 .lp-module-card {
@@ -626,7 +840,8 @@
 }
 
 .lp-feature-title {
-  font-family: 'Sora', sans-serif;
+  font-family: 'Geist', 'Sora', sans-serif;
+  letter-spacing: -0.025em;
   font-size: clamp(22px, 3vw, 32px);
   font-weight: 800;
   margin: 0 0 14px;
@@ -808,7 +1023,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: 'Sora', sans-serif;
+  font-family: 'Geist', 'Sora', sans-serif;
+  letter-spacing: -0.025em;
   font-size: 22px;
   font-weight: 800;
   color: #FFBE0B;
@@ -1133,7 +1349,8 @@
 }
 
 .lp-cta-title {
-  font-family: 'Sora', sans-serif;
+  font-family: 'Geist', 'Sora', sans-serif;
+  letter-spacing: -0.025em;
   font-size: clamp(28px, 4.5vw, 46px);
   font-weight: 800;
   line-height: 1.1;
