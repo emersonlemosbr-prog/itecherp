@@ -9,9 +9,19 @@ module.exports = function migrateTracking(db) {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         service_order_id INTEGER NOT NULL REFERENCES service_orders(id) ON DELETE CASCADE,
         status TEXT NOT NULL,
-        created_at TEXT NOT NULL
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
       );
       CREATE INDEX IF NOT EXISTS idx_so_history ON service_order_status_history(service_order_id, id);
+      CREATE TABLE IF NOT EXISTS tracking_push (
+        order_id INTEGER NOT NULL REFERENCES service_orders(id) ON DELETE CASCADE,
+        endpoint TEXT NOT NULL,
+        subscription TEXT NOT NULL,
+        token TEXT NOT NULL,
+        last_history INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        PRIMARY KEY(order_id, endpoint)
+      );
+      CREATE INDEX IF NOT EXISTS idx_tracking_push_token ON tracking_push(token);
       INSERT INTO service_order_status_history(service_order_id, status, created_at)
         SELECT id, status, COALESCE(updated_at, created_at, datetime('now')) FROM service_orders so
         WHERE NOT EXISTS (SELECT 1 FROM service_order_status_history h WHERE h.service_order_id = so.id);

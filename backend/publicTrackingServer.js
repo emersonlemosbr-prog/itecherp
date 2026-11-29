@@ -123,7 +123,13 @@ function attachPublicTracking(app, db, { limit = 60, windowMs = 60000, pollMs = 
   };
 
   // Rotas e assets estáticos do acompanhamento público
-  app.get('/sw.js', (_req, res) => res.sendFile(path.join(__dirname, 'tracking/sw.js')));
+  app.get('/sw.js', (_req, res) => {
+    res.set({
+      'Cache-Control': 'no-cache',
+      'Service-Worker-Allowed': '/acompanhamento/',
+    });
+    res.sendFile(path.join(__dirname, 'tracking/sw.js'));
+  });
   app.get('/assets/logo.png', (_req, res) => res.sendFile(path.join(__dirname, 'tracking/logo.png')));
   for (const asset of ['tracking.js', 'tracking.css', 'push.js']) {
     app.get(`/assets/${asset}`, (_req, res) => res.sendFile(path.join(__dirname, 'tracking', asset)));

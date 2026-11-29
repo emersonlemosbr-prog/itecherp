@@ -8,36 +8,77 @@ function migrate(db) {
 
 function mount(app, db, find) {
   app.get('/api/public/push-key', (_req, res) => res.json({ publicKey: process.env.VAPID_PUBLIC_KEY || null }));
-  app.post('/api/public/service-order/:token/subscriptions',
-    require('express').json({ limit: '16kb' }), find, async (req, res) => {
-      const subscription = req.body;
-      let url;
-      try { url = new URL(subscription?.endpoint); } catch { return res.status(400).json({ error: 'Inscrição inválida.' }); }
-      if (url.protocol !== 'https:' || !subscription?.keys?.p256dh || !subscription?.keys?.auth ||
-          typeof subscription.keys.p256dh !== 'string' || typeof subscription.keys.auth !== 'string' ||
-          subscription.endpoint.length > 2048 || subscription.keys.p256dh.length > 512 || subscription.keys.auth.length > 512) {
-        return res.status(400).json({ error: 'Inscrição inválida.' });
-      }
-      const token = req.params.token;
-      const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+
+  app.get('/api/public/service-order/:token/subscriptions', find, async (req, res) => {
+    try {
+      const endpoint = typeof req.query.endpoint === 'string' ? req.query.endpoint.trim() : '';
+      if (!endpoint) return res.json({ subscribed: false });
+      const tokenHash = crypto.createHash('sha256').update(req.params.token).digest('hex');
       const order = await db.queryOne('SELECT id FROM service_orders WHERE public_token_hash = $1', [tokenHash]);
       if (!order) return res.status(404).json({ error: 'Acompanhamento não encontrado.' });
-      const latestRow = await db.queryOne('SELECT COALESCE(MAX(id), 0) AS id FROM service_order_status_history WHERE service_order_id = $1', [order.id]);
-      const latest = latestRow?.id || 0;
-      await db.query(`
-        INSERT INTO tracking_push (order_id, endpoint, subscription, token, last_history)
-        VALUES ($1, $2, $3, $4, $5)
-        ON CONFLICT(order_id, endpoint) DO UPDATE SET
-          subscription = EXCLUDED.subscription, token = EXCLUDED.token, last_history = EXCLUDED.last_history
-      `, [order.id, subscription.endpoint, JSON.stringify(subscription), token, latest]);
-      res.status(201).json({ status: 'ok' });
+      const existing = await db.queryOne(
+        'SELECT 1 AS ok FROM tracking_push WHERE order_id = $1 AND endpoint = $2',
+        [order.id, endpoint]
+      );
+      res.json({ subscribed: Boolean(existing) });
+    } catch (error) {
+      console.error('[PUBLIC_TRACKING] Erro ao consultar inscrição push:', error.message);
+      res.status(500).json({ error: 'Erro ao verificar notificações.' });
+    }
+  });
+
+  app.post('/api/public/service-order/:token/subscriptions',
+    require('express').json({ limit: '16kb' }), find, async (req, res) => {
+      try {
+        const subscription = req.body;
+        let url;
+        try { url = new URL(subscription?.endpoint); } catch { return res.status(400).json({ error: 'Inscrição inválida.' }); }
+        if (url.protocol !== 'https:' || !subscription?.keys?.p256dh || !subscription?.keys?.auth ||
+            typeof subscription.keys.p256dh !== 'string' || typeof subscription.keys.auth !== 'string' ||
+            subscription.endpoint.length > 2048 || subscription.keys.p256dh.length > 512 || subscription.keys.auth.length > 512) {
+          return res.status(400).json({ error: 'Inscrição inválida.' });
+        }
+        const token = req.params.token;
+        const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+        const order = await db.queryOne('SELECT id FROM service_orders WHERE public_token_hash = $1', [tokenHash]);
+        if (!order) return res.status(404).json({ error: 'Acompanhamento não encontrado.' });
+        const latestRow = await db.queryOne('SELECT COALESCE(MAX(id), 0) AS id FROM service_order_status_history WHERE service_order_id = $1', [order.id]);
+        const latest = latestRow?.id || 0;
+        await db.query(`
+          INSERT INTO tracking_push (order_id, endpoint, subscription, token, last_history)
+          VALUES ($1, $2, $3, $4, $5)
+          ON CONFLICT(order_id, endpoint) DO UPDATE SET
+            subscription = EXCLUDED.subscription, token = EXCLUDED.token, last_history = EXCLUDED.last_history
+        `, [order.id, subscription.endpoint, JSON.stringify(subscription), token, latest]);
+        res.status(201).json({ status: 'ok' });
+      } catch (error) {
+        console.error('[PUBLIC_TRACKING] Erro ao salvar inscrição push:', error.message);
+        res.status(500).json({ error: 'Erro ao salvar notificação.' });
+      }
+    });
+
+  app.delete('/api/public/service-order/:token/subscriptions',
+    require('express').json({ limit: '16kb' }), find, async (req, res) => {
+      try {
+        const endpoint = typeof req.body?.endpoint === 'string' ? req.body.endpoint.trim() : '';
+        if (!endpoint) return res.status(400).json({ error: 'Endpoint não informado.' });
+        const tokenHash = crypto.createHash('sha256').update(req.params.token).digest('hex');
+        const order = await db.queryOne('SELECT id FROM service_orders WHERE public_token_hash = $1', [tokenHash]);
+        if (!order) return res.status(404).json({ error: 'Acompanhamento não encontrado.' });
+        await db.query('DELETE FROM tracking_push WHERE order_id = $1 AND endpoint = $2', [order.id, endpoint]);
+        res.json({ status: 'removed' });
+      } catch (error) {
+        console.error('[PUBLIC_TRACKING] Erro ao remover inscrição push:', error.message);
+        res.status(500).json({ error: 'Erro ao desativar notificações.' });
+      }
     });
 }
 
-function startWorker(db) {
+function startWorker(db, options = {}) {
   const { VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT } = process.env;
   if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY || !VAPID_SUBJECT) return { stop() {} };
   webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+  const intervalMs = Number.isFinite(options.intervalMs) && options.intervalMs > 0 ? options.intervalMs : 5000;
   let busy = false;
   let stopped = false;
   async function deliver() {
@@ -86,7 +127,7 @@ function startWorker(db) {
       if (!stopped) console.error('[PUBLIC_TRACKING] Falha no worker push:', error.message);
     } finally { busy = false; }
   }
-  const timer = setInterval(deliver, 5000);
+  const timer = setInterval(deliver, intervalMs);
   timer.unref();
   return { stop() { stopped = true; clearInterval(timer); } };
 }
