@@ -245,8 +245,37 @@ function LandingHero({ scrollTo }) {
 
 // ── Modules ──────────────────────────────────────────────────────
 function LandingModules() {
+  const prefersReducedMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
   return (
-    <section id="modulos" className="lp-section lp-modules">
+    <>
+      <section className="lp-section py-10 px-4">
+        <div className="lp-container">
+          <div className="w-full max-w-[520px] aspect-square mx-auto rounded-3xl overflow-hidden border border-white/10 shadow-2xl bg-[#EFECE6]">
+            {prefersReducedMotion ? (
+              <img
+                src="/motion/preview.png"
+                alt="Demonstração visual do iTech Cloud"
+                className="w-full h-full object-cover"
+                loading="lazy"
+              />
+            ) : (
+              <video
+                src="/motion/itech-motion-experience.mp4"
+                poster="/motion/preview.png"
+                autoPlay
+                muted
+                loop
+                playsInline
+                preload="metadata"
+                aria-label="Demonstração animada do iTech Cloud"
+                className="w-full h-full object-cover"
+              />
+            )}
+          </div>
+        </div>
+      </section>
+
+      <section id="modulos" className="lp-section lp-modules">
       <div className="lp-container">
         <div className="lp-modules-head">
           <span className="lp-section-label">Módulos do sistema</span>
@@ -271,6 +300,7 @@ function LandingModules() {
         </div>
       </div>
     </section>
+    </>
   )
 }
 
@@ -702,6 +732,8 @@ function LandingFooter({ scrollTo }) {
               <img
                 src={itechCloudIcon}
                 alt="iTechCloud"
+                loading="lazy"
+                decoding="async"
                 className="lp-nav-brand-icon"
               />
             </div>
