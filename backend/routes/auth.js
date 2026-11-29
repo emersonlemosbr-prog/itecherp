@@ -760,6 +760,96 @@ router.get('/me', authenticate, (req, res) => {
   });
 });
 
+/**
+ * Retorna os métodos de acesso da conta autenticada
+ */
+router.get('/account-security', authenticate, async (req, res) => {
+  try {
+    const userRow = await db.queryOne('SELECT id, username, email, role, store_id FROM users WHERE id = $1', [req.user.id]);
+    const storeRow = req.user.store_id
+      ? await db.queryOne('SELECT id, owner_email, google_id, status FROM stores WHERE id = $1', [req.user.store_id])
+      : null;
+
+    res.json({
+      email: userRow?.email || storeRow?.owner_email || userRow?.username || null,
+      googleLinked: Boolean(storeRow?.google_id),
+      googleEmail: storeRow?.google_id ? (storeRow.owner_email || userRow?.email || null) : null,
+      canLinkGoogle: Boolean(req.user.store_id && req.user.role === 'admin' && storeRow?.status !== 'suspended')
+    });
+  } catch (err) {
+    console.error('[ACCOUNT_SECURITY_GET_ERROR]', err);
+    res.status(500).json({ error: 'Erro ao carregar informações de segurança da conta.' });
+  }
+});
+
+/**
+ * Vincula uma conta Google à loja do usuário autenticado (exige confirmação de senha)
+ */
+router.post('/google/link', authenticate, async (req, res) => {
+  try {
+    const clientId = process.env.GOOGLE_CLIENT_ID || process.env.VITE_GOOGLE_CLIENT_ID;
+    if (!clientId) {
+      return res.status(501).json({
+        code: 'GOOGLE_AUTH_NOT_CONFIGURED',
+        error: 'A autenticação com Google não está configurada neste ambiente.'
+      });
+    }
+
+    if (!req.user.store_id || req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Apenas o administrador da loja pode vincular uma conta Google.' });
+    }
+
+    const store = await db.queryOne('SELECT * FROM stores WHERE id = $1', [req.user.store_id]);
+    if (!store) {
+      return res.status(404).json({ error: 'Loja não encontrada.' });
+    }
+    if (store.status === 'suspended') {
+      return res.status(403).json({ error: 'Não é possível vincular conta Google com a loja suspensa.' });
+    }
+    if (store.google_id) {
+      return res.status(409).json({ error: 'Esta conta já possui uma conta Google vinculada.' });
+    }
+
+    const { credential, password } = req.body || {};
+    if (!password) {
+      return res.status(400).json({ error: 'Informe sua senha atual para confirmar sua identidade.' });
+    }
+    if (!credential) {
+      return res.status(400).json({ error: 'Credencial do Google não fornecida.' });
+    }
+
+    const userRow = await db.queryOne('SELECT id, password_hash FROM users WHERE id = $1 AND active = 1', [req.user.id]);
+    if (!userRow || !(await bcrypt.compare(password, userRow.password_hash))) {
+      return res.status(401).json({ error: 'Senha atual incorreta. Não foi possível confirmar sua identidade.' });
+    }
+
+    const googleUser = await googleAuthService.verifyGoogleIdToken(credential, clientId);
+    const googleId = googleUser.sub;
+    const googleEmail = googleUser.email.toLowerCase();
+
+    const conflict = await db.queryOne('SELECT id FROM stores WHERE google_id = $1 AND id <> $2', [googleId, store.id]);
+    if (conflict) {
+      return res.status(409).json({ error: 'Esta conta Google já está vinculada a outra loja.' });
+    }
+
+    await db.execute(
+      'UPDATE stores SET google_id = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2',
+      [googleId, store.id]
+    );
+
+    await logAction({ user: req.user, action: 'google_link', recordType: 'auth', recordId: store.id });
+
+    res.json({
+      success: true,
+      googleLinked: true,
+      googleEmail
+    });
+  } catch (err) {
+    console.error('[GOOGLE_LINK_ERROR]', err);
+    res.status(400).json({ error: err.message || 'Falha ao vincular conta Google.' });
+  }
+});
+
 router.findAccountsByEmail = findAccountsByEmail;
 
 module.exports = router;
