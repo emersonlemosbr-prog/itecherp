@@ -55,7 +55,7 @@ export default function MobileSpotlightNav() {
   return (
     <nav
       aria-label="Navegação rápida mobile"
-      className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#111111]/95 backdrop-blur-md border-t border-slate-200 dark:border-white/10 shadow-[0_-4px_20px_rgba(0,0,0,0.25)] pb-[env(safe-area-inset-bottom)]"
+      className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-[#111111]/95 backdrop-blur-md border-t border-slate-200 dark:border-white/10 shadow-[0_-4px_20px_rgba(0,0,0,0.25)] pb-[env(safe-area-inset-bottom)]"
     >
       <div className="relative grid grid-cols-5 items-center h-16 max-w-md mx-auto px-1">
         {activeIndex >= 0 && !items[activeIndex].isCenter && (

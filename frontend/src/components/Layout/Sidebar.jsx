@@ -96,10 +96,10 @@ export default function Sidebar({ open, onClose }) {
   return (
     <>
       {open && (
-        <div className="fixed inset-0 bg-[#1A1A1A]/70 backdrop-blur-[2px] z-30 md:hidden no-print" onClick={onClose} />
+        <div className="fixed inset-0 bg-[#1A1A1A]/70 backdrop-blur-[2px] z-40 md:hidden no-print" onClick={onClose} />
       )}
       <aside className={`
-        mobile-sidebar fixed md:static z-40 top-0 left-0 h-screen w-[82vw] max-w-[300px] md:w-72 shrink-0 no-print
+        mobile-sidebar fixed md:static z-50 top-0 left-0 h-screen w-[82vw] max-w-[300px] md:w-72 shrink-0 no-print
         bg-white/90 border-r border-slate-200 backdrop-blur-xl overflow-hidden
         dark:bg-[#18181B] dark:border-[rgba(255,255,255,0.08)] dark:text-[#FAFAFA]
         transform transition-transform duration-300 flex flex-col

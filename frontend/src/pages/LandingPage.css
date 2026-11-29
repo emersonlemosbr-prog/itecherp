@@ -741,9 +741,21 @@
   transform: translateY(0);
 }
 
+.lp-word {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1), transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lp-word.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .lp-bento-wave-path { animation: none; }
-  .lp-reveal { opacity: 1; transform: none; transition: none; }
+  .lp-reveal, .lp-word { opacity: 1; transform: none; transition: none; }
   .lp-bento-card:hover { transform: none; }
 }
 

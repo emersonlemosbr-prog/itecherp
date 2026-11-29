@@ -14,6 +14,45 @@ import './LandingPage.css'
    iTechCloud — Landing Page Institucional
    ================================================================ */
 
+function ScrollText({ text, className = '', as: Tag = 'h2', delay = 0 }) {
+  const ref = useRef(null)
+  const [visible, setVisible] = useState(false)
+
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setVisible(true)
+      return
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setVisible(true)
+          observer.disconnect()
+        }
+      },
+      { threshold: 0.15 }
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  const words = String(text || '').split(' ')
+  return (
+    <Tag ref={ref} className={className}>
+      {words.map((word, idx) => (
+        <span
+          key={idx}
+          className={`lp-word${visible ? ' is-visible' : ''}`}
+          style={{ transitionDelay: `${delay + Math.min(idx * 45, 360)}ms` }}
+        >
+          {word}{idx < words.length - 1 ? '\u00A0' : ''}
+        </span>
+      ))}
+    </Tag>
+  )
+}
+
 // ── Dados dos módulos ────────────────────────────────────────────
 const MODULES = [
   { Icon: ClipboardList, name: 'Ordens de Serviço', desc: 'Abertura, acompanhamento e histórico completo de OS com QR Code.', accent: true },
@@ -287,7 +326,7 @@ function LandingModules() {
       <div className="lp-container">
         <div className="lp-modules-head">
           <span className="lp-section-label">Módulos do sistema</span>
-          <h2 className="lp-section-title">Tudo que sua loja precisa, integrado</h2>
+          <ScrollText as="h2" className="lp-section-title" text="Tudo que sua loja precisa, integrado" />
           <p className="lp-section-sub">
             Cada módulo foi desenvolvido com base nas necessidades reais de lojas de celulares e assistência técnica.
           </p>
@@ -540,7 +579,7 @@ function LandingFeatures() {
     <section id="funcionalidades" className="lp-section">
       <div className="lp-container">
         <span className="lp-section-label">Funcionalidades</span>
-        <h2 className="lp-section-title">Feito para o dia a dia da sua loja</h2>
+        <ScrollText as="h2" className="lp-section-title" text="Feito para o dia a dia da sua loja" />
         <p className="lp-section-sub">
           Cada funcionalidade foi pensada para resolver problemas reais, economizar tempo e dar mais controle sobre o seu negócio.
         </p>
@@ -572,7 +611,7 @@ function LandingHowItWorks() {
       <div className="lp-container">
         <div className="lp-how-head">
           <span className="lp-section-label">Como funciona</span>
-          <h2 className="lp-section-title">Simples de usar, poderoso por dentro</h2>
+          <ScrollText as="h2" className="lp-section-title" text="Simples de usar, poderoso por dentro" />
           <p className="lp-section-sub">
             Em três passos você já tem o sistema funcionando e organizando sua loja.
           </p>
@@ -617,7 +656,7 @@ function LandingBenefits() {
         <div className="lp-benefits-grid">
           <div className="lp-benefits-left">
             <span className="lp-section-label">Benefícios</span>
-            <h2 className="lp-section-title">Chega de planilha e papel</h2>
+            <ScrollText as="h2" className="lp-section-title" text="Chega de planilha e papel" />
             <p className="lp-section-sub">
               Veja a diferença entre gerenciar sua loja no modo antigo e com o iTechCloud.
             </p>
@@ -684,7 +723,7 @@ function LandingSecurity() {
         <div className="lp-security-inner">
           <div>
             <span className="lp-section-label">Segurança</span>
-            <h2 className="lp-section-title">Seus dados protegidos e isolados</h2>
+            <ScrollText as="h2" className="lp-section-title" text="Seus dados protegidos e isolados" />
             <p className="lp-section-sub">
               O iTechCloud foi construído com segurança como prioridade, garantindo que os dados de cada loja fiquem completamente isolados.
             </p>
@@ -759,7 +798,7 @@ function LandingFAQ() {
         <div className="lp-faq-inner">
           <div>
             <span className="lp-section-label">Perguntas frequentes</span>
-            <h2 className="lp-section-title">Dúvidas comuns</h2>
+            <ScrollText as="h2" className="lp-section-title" text="Dúvidas comuns" />
             <p className="lp-section-sub">
               Encontre respostas para as perguntas mais comuns sobre o iTechCloud.
             </p>
@@ -800,9 +839,7 @@ function LandingCTA() {
     <section className="lp-section lp-cta">
       <div className="lp-container">
         <div className="lp-cta-inner">
-          <h2 className="lp-cta-title">
-            Sua loja merece um sistema profissional
-          </h2>
+          <ScrollText as="h2" className="lp-cta-title" text="Sua loja merece um sistema profissional" />
           <p className="lp-cta-sub">
             Comece a organizar suas ordens de serviço, clientes e financeiro com o iTechCloud. Acesso imediato, sem complicação.
           </p>
