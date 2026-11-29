@@ -14,8 +14,7 @@ export function AuthProvider({ children }) {
     return raw ? JSON.parse(raw) : null
   })
 
-  const login = useCallback(async (username, password) => {
-    const { data } = await api.post('/auth/login', { username, password })
+  const establishSession = useCallback((data) => {
     localStorage.setItem('itech_token', data.token)
     localStorage.setItem('itech_user', JSON.stringify(data.user))
     setUser(data.user)
@@ -23,13 +22,20 @@ export function AuthProvider({ children }) {
     if (data.store) {
       localStorage.setItem('itech_store', JSON.stringify(data.store))
       setStore(data.store)
+    } else {
+      localStorage.removeItem('itech_store')
+      setStore(null)
     }
 
     // Limpa a flag de visualização do modal para exibir no novo login caso suspenso
     sessionStorage.removeItem('itech_suspension_modal_viewed')
-
     return data.user
   }, [])
+
+  const login = useCallback(async (username, password) => {
+    const { data } = await api.post('/auth/login', { username, password })
+    return establishSession(data)
+  }, [establishSession])
 
   const logout = useCallback(() => {
     localStorage.removeItem('itech_token')
@@ -66,6 +72,7 @@ export function AuthProvider({ children }) {
       store,
       setStore,
       login,
+      establishSession,
       logout,
       isAdmin,
       isOwner,

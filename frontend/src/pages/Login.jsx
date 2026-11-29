@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext'
 import itechCloudIcon from '../assets/itechcloud-icon.svg'
 
 export default function Login() {
-  const { login } = useAuth()
+  const { login, establishSession } = useAuth()
   const navigate = useNavigate()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -163,17 +163,13 @@ export default function Login() {
                   client_id: googleClientId,
                   callback: async (response) => {
                     if (!response?.credential) return
+                    setLoading(true)
+                    setError('')
                     try {
-                      const res = await fetch('/api/auth/google', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ credential: response.credential }),
-                      })
-                      const data = await res.json()
+                      const { data } = await api.post('/auth/google', { credential: response.credential })
                       if (data.token && data.user) {
-                        localStorage.setItem('token', data.token)
-                        localStorage.setItem('user', JSON.stringify(data.user))
-                        window.location.href = '/dashboard'
+                        establishSession(data)
+                        navigate('/dashboard', { replace: true })
                         return
                       }
                       if (data.code === 'NEEDS_REGISTRATION' && data.googleData) {
@@ -183,24 +179,32 @@ export default function Login() {
                       if (data.code === 'NEEDS_LINKING') {
                         const pwd = window.prompt(data.message || 'Informe a senha atual da sua loja para vincular o Google:')
                         if (!pwd) return
-                        const linkRes = await fetch('/api/auth/google', {
-                          method: 'POST',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({ credential: response.credential, linkPassword: pwd }),
+                        const { data: linkData } = await api.post('/auth/google', {
+                          credential: response.credential,
+                          linkPassword: pwd,
                         })
-                        const linkData = await linkRes.json()
                         if (linkData.token && linkData.user) {
-                          localStorage.setItem('token', linkData.token)
-                          localStorage.setItem('user', JSON.stringify(linkData.user))
-                          window.location.href = '/dashboard'
+                          establishSession(linkData)
+                          navigate('/dashboard', { replace: true })
                           return
                         }
                         setError(linkData.error || 'Não foi possível vincular a conta Google.')
                         return
                       }
                       setError(data.error || 'Falha ao autenticar com Google.')
-                    } catch {
-                      setError('Erro de comunicação ao autenticar com Google.')
+                    } catch (err) {
+                      const errData = err.response?.data
+                      if (errData?.code === 'STORE_SUSPENDED') {
+                        navigate('/loja-suspensa', { state: errData })
+                        return
+                      }
+                      if (errData?.code === 'STORE_PENDING') {
+                        navigate('/aguardando-ativacao', { state: errData })
+                        return
+                      }
+                      setError(errData?.error || 'Erro ao autenticar com Google. Tente novamente.')
+                    } finally {
+                      setLoading(false)
                     }
                   },
                 })
