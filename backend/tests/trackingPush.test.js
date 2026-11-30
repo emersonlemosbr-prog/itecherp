@@ -160,3 +160,65 @@ test('Push do acompanhamento público: chave VAPID, inscrição, isolamento, env
   const checkAAfterDel = await (await fetch(`${baseUrl}/api/public/service-order/${tokenA}/subscriptions?endpoint=${encodeURIComponent(subA.endpoint)}`)).json();
   assert.equal(checkAAfterDel.subscribed, false);
 });
+
+test('Normalização de VAPID_SUBJECT e proteção de inicialização do worker', async () => {
+  const { normalizeVapidSubject, startWorker } = trackingPush;
+
+  // 1. E-mail puro convertido para mailto:
+  assert.equal(normalizeVapidSubject('suporte@itechcloud.app'), 'mailto:suporte@itechcloud.app');
+  // 2. Subject válido com mailto: preservado
+  assert.equal(normalizeVapidSubject('mailto:atendimento@itechcelulareinformatica.com.br'), 'mailto:atendimento@itechcelulareinformatica.com.br');
+  // 3. URL HTTPS válida preservada
+  assert.equal(normalizeVapidSubject('https://itechcloud.app/contato'), 'https://itechcloud.app/contato');
+  // 4. Subject vazio
+  assert.equal(normalizeVapidSubject(''), null);
+  // 5. Subject com espaços em branco
+  assert.equal(normalizeVapidSubject('   '), null);
+  // 6. Subject com esquema não suportado
+  assert.equal(normalizeVapidSubject('http://itechcloud.app'), null);
+  assert.equal(normalizeVapidSubject('ftp://itechcloud.app'), null);
+  // 7. Subject malformado
+  assert.equal(normalizeVapidSubject('texto-sem-arroba'), null);
+  assert.equal(normalizeVapidSubject('mailto:invalido'), null);
+
+  const prevSubject = process.env.VAPID_SUBJECT;
+  const prevPublic = process.env.VAPID_PUBLIC_KEY;
+  const prevPrivate = process.env.VAPID_PRIVATE_KEY;
+
+  try {
+    // 8 e 9. Falha de setVapidDetails() e subject inválido não derrubam o processo e desativam o worker
+    process.env.VAPID_SUBJECT = 'http://invalido.example';
+    const wInvalidSubject = startWorker(db, { intervalMs: 30 });
+    assert.equal(typeof wInvalidSubject.stop, 'function');
+    wInvalidSubject.stop();
+
+    process.env.VAPID_SUBJECT = 'mailto:suporte@itechcloud.app';
+    process.env.VAPID_PUBLIC_KEY = 'chave-publica-invalida';
+    const wInvalidKey = startWorker(db, { intervalMs: 30 });
+    assert.equal(typeof wInvalidKey.stop, 'function');
+    wInvalidKey.stop();
+
+    process.env.VAPID_PUBLIC_KEY = vapid.publicKey;
+    process.env.VAPID_PRIVATE_KEY = 'chave-privada-invalida';
+    const wInvalidPrivateKey = startWorker(db, { intervalMs: 30 });
+    assert.equal(typeof wInvalidPrivateKey.stop, 'function');
+    wInvalidPrivateKey.stop();
+
+    // 10. Funcionamento normal quando a configuração é válida (incluindo e-mail puro normalizado)
+    process.env.VAPID_PUBLIC_KEY = vapid.publicKey;
+    process.env.VAPID_PRIVATE_KEY = vapid.privateKey;
+    process.env.VAPID_SUBJECT = 'suporte@itechcloud.app';
+    const wValid = startWorker(db, { intervalMs: 30 });
+    assert.equal(typeof wValid.stop, 'function');
+    wValid.stop();
+  } finally {
+    if (prevSubject === undefined) delete process.env.VAPID_SUBJECT;
+    else process.env.VAPID_SUBJECT = prevSubject;
+
+    if (prevPublic === undefined) delete process.env.VAPID_PUBLIC_KEY;
+    else process.env.VAPID_PUBLIC_KEY = prevPublic;
+
+    if (prevPrivate === undefined) delete process.env.VAPID_PRIVATE_KEY;
+    else process.env.VAPID_PRIVATE_KEY = prevPrivate;
+  }
+});

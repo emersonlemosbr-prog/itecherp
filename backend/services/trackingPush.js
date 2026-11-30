@@ -74,10 +74,49 @@ function mount(app, db, find) {
     });
 }
 
+function normalizeVapidSubject(rawSubject) {
+  if (typeof rawSubject !== 'string') return null;
+  const trimmed = rawSubject.trim();
+  if (!trimmed) return null;
+
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const lower = trimmed.toLowerCase();
+
+  if (lower.startsWith('mailto:')) {
+    const email = trimmed.slice(7).trim();
+    return emailRegex.test(email) ? `mailto:${email}` : null;
+  }
+
+  if (lower.startsWith('https://')) {
+    try {
+      const parsed = new URL(trimmed);
+      return parsed.protocol === 'https:' && Boolean(parsed.hostname) ? trimmed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed) || trimmed.includes('://')) {
+    return null;
+  }
+
+  return emailRegex.test(trimmed) ? `mailto:${trimmed}` : null;
+}
+
 function startWorker(db, options = {}) {
   const { VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT } = process.env;
   if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY || !VAPID_SUBJECT) return { stop() {} };
-  webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+  const normalizedSubject = normalizeVapidSubject(VAPID_SUBJECT);
+  if (!normalizedSubject) {
+    console.warn('[PUBLIC_TRACKING] VAPID_SUBJECT inválido; notificações push desativadas.');
+    return { stop() {} };
+  }
+  try {
+    webpush.setVapidDetails(normalizedSubject, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+  } catch {
+    console.warn('[PUBLIC_TRACKING] Configuração VAPID inválida; notificações push desativadas.');
+    return { stop() {} };
+  }
   const intervalMs = Number.isFinite(options.intervalMs) && options.intervalMs > 0 ? options.intervalMs : 5000;
   let busy = false;
   let stopped = false;
@@ -132,4 +171,4 @@ function startWorker(db, options = {}) {
   return { stop() { stopped = true; clearInterval(timer); } };
 }
 
-module.exports = { migrate, mount, startWorker };
+module.exports = { migrate, mount, startWorker, normalizeVapidSubject };
