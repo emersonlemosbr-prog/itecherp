@@ -668,7 +668,16 @@ router.post('/login', loginRateLimit, async (req, res) => {
       return res.status(400).json({ error: 'Informe usuário e senha.' });
     }
 
-    const user = await db.queryOne('SELECT * FROM users WHERE LOWER(username) = $1', [username.trim().toLowerCase()]);
+    const normalizedIdentifier = username.trim().toLowerCase();
+    const user = await db.queryOne(`
+      SELECT u.*
+      FROM users u
+      LEFT JOIN stores s ON s.id = u.store_id
+      WHERE LOWER(u.username) = $1
+         OR LOWER(u.email) = $1
+         OR (u.is_master = 1 AND LOWER(s.owner_email) = $1)
+      LIMIT 1
+    `, [normalizedIdentifier]);
     if (!user || !user.active) {
       await loginRateLimitService.recordFailure(req, username);
       return res.status(401).json({ error: 'Usuário ou senha inválidos.' });

@@ -190,3 +190,75 @@ test('Trial de 15 dias: criação ativa, histórico, expiração, suspensão, le
   assert.equal(paidCheck.status, 'active');
   assert.equal(Boolean(paidCheck.isSuspended), false);
 });
+
+test('Login por e-mail completo, username tradicional, conta legada sem users.email e rejeições', async () => {
+  const db = require('../db/database');
+  const bcrypt = require('bcryptjs');
+
+  // 1. Cadastro simplificado e login imediato com o mesmo e-mail e senha
+  const regRes = await fetch(`${baseUrl}/api/auth/register-store`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email: 'loginemail@empresa.com',
+      erpPassword: 'SenhaLogin123!',
+      confirmErpPassword: 'SenhaLogin123!',
+    }),
+  });
+  assert.equal(regRes.status, 201);
+  const regData = await regRes.json();
+
+  const loginEmailRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: '  LoginEmail@Empresa.com  ', password: 'SenhaLogin123!' }),
+  });
+  assert.equal(loginEmailRes.status, 200);
+  const loginEmailData = await loginEmailRes.json();
+  assert.ok(loginEmailData.token);
+  assert.equal(loginEmailData.store.id, regData.store.id);
+  assert.equal(loginEmailData.store.plan, 'trial');
+
+  // 2. Login usando username tradicional
+  const loginUserRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: regData.user.username, password: 'SenhaLogin123!' }),
+  });
+  assert.equal(loginUserRes.status, 200);
+
+  // 3. Conta antiga com users.email = NULL e stores.owner_email preenchido
+  const legacyHash = await bcrypt.hash('SenhaLegada123!', 10);
+  const legacyStore = await db.queryOne(
+    "INSERT INTO stores (name, slug, owner_name, owner_email, status, plan, due_date) VALUES ('Loja Legada', 'loja-legada', 'Legado', 'legado@empresa.com', 'active', 'standard', '2099-12-31') RETURNING id"
+  );
+  await db.execute(
+    "INSERT INTO users (store_id, full_name, username, email, password_hash, role, active, is_master) VALUES ($1, 'Legado', 'legado_user', NULL, $2, 'admin', 1, 1)",
+    [legacyStore.id, legacyHash]
+  );
+
+  const legacyLoginRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'legado@empresa.com', password: 'SenhaLegada123!' }),
+  });
+  assert.equal(legacyLoginRes.status, 200);
+  const legacyLoginData = await legacyLoginRes.json();
+  assert.equal(legacyLoginData.store.id, legacyStore.id);
+
+  // 4. Senha incorreta -> 401
+  const wrongPwdRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'loginemail@empresa.com', password: 'Errada' }),
+  });
+  assert.equal(wrongPwdRes.status, 401);
+
+  // 5. E-mail inexistente -> 401
+  const missingRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'naoexiste@empresa.com', password: 'SenhaLogin123!' }),
+  });
+  assert.equal(missingRes.status, 401);
+});

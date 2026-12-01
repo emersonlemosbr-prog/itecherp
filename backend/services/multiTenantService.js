@@ -445,10 +445,10 @@ async function createStoreWithInitialData({
 
     // 5. Inserir o usuário Administrador Master da nova loja
     const userInsert = await tx.queryOne(`
-      INSERT INTO users (store_id, full_name, username, password_hash, role, active, is_master, job_title)
-      VALUES ($1, $2, $3, $4, 'admin', 1, 1, 'Proprietário')
+      INSERT INTO users (store_id, full_name, username, email, password_hash, role, active, is_master, job_title)
+      VALUES ($1, $2, $3, $4, $5, 'admin', 1, 1, 'Proprietário')
       RETURNING id
-    `, [storeId, resolvedOwnerName, cleanNickname, erpHash]);
+    `, [storeId, resolvedOwnerName, cleanNickname, cleanOwnerEmail, erpHash]);
 
     const userId = userInsert.id;
 
