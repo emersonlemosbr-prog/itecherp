@@ -262,3 +262,101 @@ test('Login por e-mail completo, username tradicional, conta legada sem users.em
   });
   assert.equal(missingRes.status, 401);
 });
+
+test('Cadastro simplificado com Google: autoCreate, trial 15 dias, email_verified, NEEDS_LINKING e aba Entrar', async () => {
+  const googleAuthService = require('../services/googleAuthService');
+  const origVerify = googleAuthService.verifyGoogleIdToken;
+  const prevClientId = process.env.GOOGLE_CLIENT_ID;
+  process.env.GOOGLE_CLIENT_ID = 'test-google-client-id.apps.googleusercontent.com';
+
+  try {
+    // 1. Rejeitar token com email_verified = false
+    googleAuthService.verifyGoogleIdToken = async () => ({
+      sub: 'g-unverified',
+      email: 'unverified@gmail.com',
+      name: 'Unverified',
+      email_verified: false,
+    });
+    const unverifiedRes = await fetch(`${baseUrl}/api/auth/google`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ credential: 'tok-unverified', autoCreate: true }),
+    });
+    assert.equal(unverifiedRes.status, 403);
+
+    // 2. Aba Entrar (autoCreate: false) não cria loja automaticamente
+    googleAuthService.verifyGoogleIdToken = async () => ({
+      sub: 'g-new-user',
+      email: 'novogoogle@gmail.com',
+      name: 'Novo Google',
+      email_verified: true,
+    });
+    const loginTabRes = await fetch(`${baseUrl}/api/auth/google`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ credential: 'tok-new', autoCreate: false }),
+    });
+    assert.equal(loginTabRes.status, 200);
+    const loginTabData = await loginTabRes.json();
+    assert.equal(loginTabData.status, 'new_store');
+    assert.equal(loginTabData.code, 'NEEDS_REGISTRATION');
+
+    // 3. Aba Criar conta (autoCreate: true) cria loja em trial de 15 dias e retorna JWT
+    const createRes = await fetch(`${baseUrl}/api/auth/google`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ credential: 'tok-new', autoCreate: true }),
+    });
+    assert.equal(createRes.status, 201);
+    const createData = await createRes.json();
+    assert.ok(createData.token);
+    assert.equal(createData.store.plan, 'trial');
+    assert.equal(createData.store.status, 'active');
+
+    // 4. Login posterior com a mesma conta Google autentica normalmente sem duplicar
+    const repeatRes = await fetch(`${baseUrl}/api/auth/google`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ credential: 'tok-new', autoCreate: false }),
+    });
+    assert.equal(repeatRes.status, 200);
+    const repeatData = await repeatRes.json();
+    assert.equal(repeatData.store.id, createData.store.id);
+
+    // 5. E-mail existente sem vínculo Google -> needs_link_confirmation -> senha errada 401 -> senha correta 200
+    googleAuthService.verifyGoogleIdToken = async () => ({
+      sub: 'g-link-existing',
+      email: 'loginemail@empresa.com',
+      name: 'Login Email',
+      email_verified: true,
+    });
+    const needsLinkRes = await fetch(`${baseUrl}/api/auth/google`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ credential: 'tok-link', autoCreate: true }),
+    });
+    assert.equal(needsLinkRes.status, 200);
+    const needsLinkData = await needsLinkRes.json();
+    assert.equal(needsLinkData.status, 'needs_link_confirmation');
+
+    const wrongLinkRes = await fetch(`${baseUrl}/api/auth/google`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ credential: 'tok-link', linkPassword: 'Errada' }),
+    });
+    assert.equal(wrongLinkRes.status, 401);
+
+    const okLinkRes = await fetch(`${baseUrl}/api/auth/google`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ credential: 'tok-link', linkPassword: 'SenhaLogin123!' }),
+    });
+    assert.equal(okLinkRes.status, 200);
+    const okLinkData = await okLinkRes.json();
+    assert.ok(okLinkData.token);
+  } finally {
+    googleAuthService.verifyGoogleIdToken = origVerify;
+    if (prevClientId === undefined) delete process.env.GOOGLE_CLIENT_ID;
+    else process.env.GOOGLE_CLIENT_ID = prevClientId;
+  }
+});

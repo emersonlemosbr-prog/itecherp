@@ -198,12 +198,20 @@ router.post('/google', async (req, res) => {
 
   const credential = req.body?.credential || req.body?.idToken;
   const linkPassword = req.body?.linkPassword;
+  const autoCreate = req.body?.autoCreate === true;
   if (!credential) {
     return res.status(400).json({ success: false, error: 'Credencial do Google não fornecida.' });
   }
 
   try {
     const googleUser = await googleAuthService.verifyGoogleIdToken(credential, clientId);
+    if (googleUser.email_verified !== true) {
+      return res.status(403).json({
+        success: false,
+        code: 'GOOGLE_EMAIL_NOT_VERIFIED',
+        error: 'Sua conta Google precisa estar com o e-mail verificado para continuar.'
+      });
+    }
     const googleId = googleUser.sub;
     const email = googleUser.email.toLowerCase();
     const name = googleUser.name;
@@ -364,15 +372,67 @@ router.post('/google', async (req, res) => {
     }
 
     // 3. Cenário: Usuário novo (não existe loja com esse Google ID nem com esse e-mail)
+    if (autoCreate) {
+      const internalPassword = crypto.randomBytes(24).toString('hex');
+      const created = await createStoreWithInitialData({
+        ownerName: name || email.split('@')[0],
+        ownerEmail: email,
+        googleId,
+        ownerPassword: internalPassword,
+        erpPassword: internalPassword,
+        plan: 'trial'
+      });
+
+      const createdStore = await db.queryOne('SELECT * FROM stores WHERE id = $1', [created.storeId]);
+      const createdUser = await db.queryOne('SELECT * FROM users WHERE id = $1', [created.userId]);
+
+      const token = jwt.sign(
+        {
+          id: createdUser.id,
+          role: createdUser.role,
+          store_id: createdStore.id,
+          session_version: createdUser.session_version || 1
+        },
+        process.env.JWT_SECRET,
+        { expiresIn: '12h' }
+      );
+
+      return res.status(201).json({
+        status: 'authenticated',
+        token,
+        user: {
+          id: createdUser.id,
+          username: createdUser.username,
+          full_name: createdUser.full_name,
+          role: createdUser.role,
+          store_id: createdStore.id,
+          is_master: createdUser.is_master
+        },
+        store: {
+          id: createdStore.id,
+          name: createdStore.name,
+          owner_name: createdStore.owner_name,
+          owner_email: createdStore.owner_email,
+          status: createdStore.status,
+          plan: createdStore.plan,
+          due_date: createdStore.due_date,
+          is_suspended: false,
+          suspended_at: null,
+          suspension_reason: null
+        }
+      });
+    }
+
     return res.json({
       status: 'new_store',
+      code: 'NEEDS_REGISTRATION',
       googleData: {
         googleId,
         email,
         name,
         picture: googleUser.picture || null
       },
-      message: 'Conta Google verificada com sucesso. Preencha os dados restantes da loja para concluir o cadastro.'
+      message: 'Nenhuma conta vinculada a este Google. Use a aba Criar conta para iniciar seu teste grátis.'
     });
   } catch (err) {
     console.error('[GOOGLE_AUTH_ERROR]', err);

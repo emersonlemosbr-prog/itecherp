@@ -482,11 +482,11 @@ async function createStoreWithInitialData({
     return {
       storeId,
       userId,
-      storeName: storeName.trim(),
-      ownerName: ownerName.trim(),
+      storeName: resolvedStoreName,
+      ownerName: resolvedOwnerName,
       ownerEmail: cleanOwnerEmail,
       nickname: cleanNickname,
-      status: 'pending_activation'
+      status: 'active'
     };
   });
 }

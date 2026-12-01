@@ -134,17 +134,21 @@ export default function Login() {
         setLoading(true)
         setError('')
         try {
-          const { data } = await api.post('/auth/google', { credential: response.credential })
+          const { data } = await api.post('/auth/google', {
+            credential: response.credential,
+            autoCreate: mode === 'register',
+          })
           if (data.token && data.user) {
             establishSession(data)
             navigate('/dashboard', { replace: true })
             return
           }
-          if (data.code === 'NEEDS_REGISTRATION' && data.googleData) {
-            navigate('/cadastro', { state: { googleData: data.googleData } })
+          if (data.status === 'new_store' || data.code === 'NEEDS_REGISTRATION') {
+            setMode('register')
+            setError('Nenhuma conta encontrada para este Google. Clique em "Cadastrar com Google" para iniciar seu teste grátis.')
             return
           }
-          if (data.code === 'NEEDS_LINKING') {
+          if (data.status === 'needs_link_confirmation' || data.code === 'NEEDS_LINKING') {
             const pwd = window.prompt(
               data.message || 'Informe a senha atual da sua loja para vincular o Google:'
             )
