@@ -113,7 +113,7 @@ async function processSubscriptionReminders(customTodayStr = null) {
 
   // Busca lojas ativas, em atraso ou suspensas com vencimento definido
   const stores = await db.query(`
-    SELECT id, name, status, due_date
+    SELECT id, name, status, plan, due_date
     FROM stores
     WHERE due_date IS NOT NULL
       AND status IN ('active', 'overdue', 'suspended')
@@ -126,6 +126,7 @@ async function processSubscriptionReminders(customTodayStr = null) {
   let sentReminders = 0;
 
   for (const store of stores) {
+    if (store.plan === 'trial') continue;
     const dueDateStr = extractDateOnlyString(store.due_date);
     if (!dueDateStr) continue;
 

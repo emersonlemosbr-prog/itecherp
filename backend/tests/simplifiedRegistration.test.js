@@ -124,3 +124,69 @@ test('Cadastro simplificado: geração automática de nickname único, preserva�
   const concData2 = await conc2.json();
   assert.notEqual(concData1.user.username, concData2.user.username);
 });
+
+test('Trial de 15 dias: criação ativa, histórico, expiração, suspensão, lembretes e conversão para plano pago', async () => {
+  const db = require('../db/database');
+  const { checkStoreSubscription } = require('../services/multiTenantService');
+  const { processSubscriptionReminders } = require('../services/subscriptionReminderService');
+
+  const res = await fetch(`${baseUrl}/api/auth/register-store`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email: 'trial15@empresa.com',
+      erpPassword: 'SenhaSegura123!',
+      confirmErpPassword: 'SenhaSegura123!',
+    }),
+  });
+  assert.equal(res.status, 201);
+  const data = await res.json();
+  assert.equal(data.store.status, 'active');
+  assert.equal(data.store.plan, 'trial');
+
+  const storeRow = await db.queryOne('SELECT * FROM stores WHERE id = $1', [data.store.id]);
+  assert.equal(storeRow.status, 'active');
+  assert.equal(storeRow.plan, 'trial');
+  assert.equal(Number(storeRow.grace_period_days), 0);
+
+  const expectedDue = new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  assert.equal(String(storeRow.due_date).slice(0, 10), expectedDue);
+
+  const historyRow = await db.queryOne(
+    "SELECT * FROM store_subscription_history WHERE store_id = $1 AND action = 'trial_started'",
+    [data.store.id]
+  );
+  assert.ok(historyRow);
+
+  // Acesso permitido durante os 15 dias
+  const activeCheck = await checkStoreSubscription(data.store.id);
+  assert.equal(activeCheck.canAccessErp, true);
+  assert.equal(Boolean(activeCheck.isSuspended), false);
+
+  // Lembretes de cobrança não são enviados para lojas em trial
+  const threeDaysAhead = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  await db.query('UPDATE stores SET due_date = $1 WHERE id = $2', [threeDaysAhead, data.store.id]);
+  await processSubscriptionReminders();
+  const notifCount = await db.queryOne(
+    'SELECT COUNT(*) AS total FROM user_notifications WHERE store_id = $1',
+    [data.store.id]
+  );
+  assert.equal(Number(notifCount.total), 0);
+
+  // Suspensão automática após o vencimento (data controlada no passado)
+  const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  await db.query('UPDATE stores SET due_date = $1 WHERE id = $2', [yesterday, data.store.id]);
+  const expiredCheck = await checkStoreSubscription(data.store.id);
+  assert.equal(expiredCheck.status, 'suspended');
+  assert.equal(expiredCheck.isSuspended, true);
+
+  // Conversão para plano pago (standard + grace_period_days = 3)
+  const nextMonth = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  await db.query(
+    "UPDATE stores SET plan = 'standard', status = 'active', due_date = $1, grace_period_days = 3, suspended_at = NULL WHERE id = $2",
+    [nextMonth, data.store.id]
+  );
+  const paidCheck = await checkStoreSubscription(data.store.id);
+  assert.equal(paidCheck.status, 'active');
+  assert.equal(Boolean(paidCheck.isSuspended), false);
+});

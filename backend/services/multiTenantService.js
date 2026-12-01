@@ -356,7 +356,7 @@ async function createStoreWithInitialData({
   googleId = null,
   nickname,
   erpPassword,
-  plan = 'standard'
+  plan = 'trial'
 }) {
   const finalEmail = (ownerEmail || email || '').trim();
   const finalPhone = (contactPhone || phone || '').trim();
@@ -425,17 +425,23 @@ async function createStoreWithInitialData({
     const ownerHash = ownerPassword ? bcrypt.hashSync(ownerPassword, 10) : null;
     const erpHash = bcrypt.hashSync(erpPassword, 10);
 
-    // 4. Inserir a nova loja
+    // 4. Inserir a nova loja em avaliação gratuita de 15 dias
     const slugBase = resolvedStoreName.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-').slice(0, 40);
     const slug = `${slugBase}-${Date.now().toString(36)}`;
+    const trialDueDate = new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
     const storeInsert = await tx.queryOne(`
-      INSERT INTO stores (name, slug, owner_name, owner_email, owner_password_hash, google_id, status, plan, grace_period_days, contact_phone)
-      VALUES ($1, $2, $3, $4, $5, $6, 'pending_activation', $7, 3, $8)
+      INSERT INTO stores (name, slug, owner_name, owner_email, owner_password_hash, google_id, status, plan, due_date, grace_period_days, contact_phone)
+      VALUES ($1, $2, $3, $4, $5, $6, 'active', $7, $8, 0, $9)
       RETURNING id
-    `, [resolvedStoreName, slug, resolvedOwnerName, cleanOwnerEmail, ownerHash, googleId, plan, finalPhone || null]);
+    `, [resolvedStoreName, slug, resolvedOwnerName, cleanOwnerEmail, ownerHash, googleId, 'trial', trialDueDate, finalPhone || null]);
 
     const storeId = storeInsert.id;
+
+    await tx.query(`
+      INSERT INTO store_subscription_history (store_id, action, previous_status, new_status, new_due_date, notes, performed_by_name)
+      VALUES ($1, 'trial_started', NULL, 'active', $2, 'Início do período de avaliação gratuita de 15 dias', 'Sistema')
+    `, [storeId, trialDueDate]);
 
     // 5. Inserir o usuário Administrador Master da nova loja
     const userInsert = await tx.queryOne(`

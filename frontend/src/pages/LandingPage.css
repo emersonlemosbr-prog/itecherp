@@ -166,29 +166,37 @@
 }
 
 .lp-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 16px;
+  border-radius: 9999px;
   font-size: 14px;
   font-weight: 600;
   color: #d1d5db;
   text-decoration: none;
-  transition: color 0.2s;
+  transition: color 0.2s, background 0.2s;
 }
 
 .lp-btn-ghost:hover {
   color: #fff;
+  background: rgba(255,255,255,0.06);
 }
 
 .lp-btn-primary {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
-  padding: 10px 22px;
+  min-height: 44px;
+  padding: 11px 24px;
   background: #FFBE0B;
   color: #0a0a0a;
   font-size: 14px;
   font-weight: 700;
-  border-radius: 8px;
+  border-radius: 9999px;
   text-decoration: none;
-  transition: background 0.2s, transform 0.15s;
+  transition: background 0.2s, transform 0.15s, box-shadow 0.2s;
   border: none;
   cursor: pointer;
 }
@@ -196,27 +204,48 @@
 .lp-btn-primary:hover {
   background: #f5b400;
   transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(255, 190, 11, 0.25);
+}
+
+.lp-btn-primary:active {
+  transform: translateY(0);
+}
+
+.lp-btn-primary:focus-visible {
+  outline: 2px solid #FFBE0B;
+  outline-offset: 2px;
 }
 
 .lp-btn-secondary {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
-  padding: 10px 22px;
+  min-height: 44px;
+  padding: 11px 24px;
   background: transparent;
   color: #fff;
   font-size: 14px;
   font-weight: 600;
-  border-radius: 8px;
-  border: 1px solid rgba(255,255,255,0.2);
+  border-radius: 9999px;
+  border: 1px solid rgba(255,255,255,0.22);
   text-decoration: none;
-  transition: border-color 0.2s, background 0.2s;
+  transition: border-color 0.2s, background 0.2s, transform 0.15s;
   cursor: pointer;
 }
 
 .lp-btn-secondary:hover {
-  border-color: rgba(255,255,255,0.4);
-  background: rgba(255,255,255,0.05);
+  border-color: rgba(255,255,255,0.45);
+  background: rgba(255,255,255,0.06);
+}
+
+.lp-btn-secondary:active {
+  transform: translateY(0);
+}
+
+.lp-btn-secondary:focus-visible {
+  outline: 2px solid #FFBE0B;
+  outline-offset: 2px;
 }
 
 /* Hamburger */

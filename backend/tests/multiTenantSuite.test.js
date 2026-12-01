@@ -85,7 +85,7 @@ test('Multi-Tenant Suite: Cadastro de Nova Loja e Validação de Nickname', asyn
   assert.ok(result.userId > 0, 'Usuário proprietário deve ser criado');
 
   const createdStore = db.prepare('SELECT * FROM stores WHERE id = ?').get(result.storeId);
-  assert.equal(createdStore.status, 'pending_activation', 'Nova loja deve começar como aguardando ativação');
+  assert.equal(createdStore.status, 'active', 'Nova loja deve começar ativa em período de avaliação (trial)');
   assert.equal(createdStore.name, 'Loja Teste Alpha');
 
   // Nickname recém cadastrado não deve mais estar disponível
@@ -106,10 +106,10 @@ test('Multi-Tenant Suite: Ciclo de Vida da Assinatura e Bloqueio Automático', a
     erpPassword: 'senhaErp123',
   });
 
-  // 1. Estado inicial: pending_activation
+  // 1. Estado inicial: active (trial de 15 dias)
   let check = await checkStoreSubscription(storeId);
-  assert.equal(check.effectiveStatus, 'pending_activation');
-  assert.equal(check.canAccessErp, false, 'Loja pendente não deve acessar ERP');
+  assert.equal(check.effectiveStatus, 'active');
+  assert.equal(check.canAccessErp, true, 'Loja em trial deve acessar ERP imediatamente');
 
   // 2. Ativação da loja com vencimento futuro
   db.prepare(`

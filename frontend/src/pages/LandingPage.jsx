@@ -153,12 +153,20 @@ function LandingNav({ onSectionClick }) {
           </ul>
 
           <div className="lp-nav-cta">
-            <Link to={destination} className="lp-btn-ghost">
-              {user ? 'Dashboard' : 'Entrar'}
-            </Link>
-            <Link to={destination} className="lp-btn-primary">
-              {buttonLabel}
-            </Link>
+            {user ? (
+              <Link to="/dashboard" className="lp-btn-primary">
+                Acessar Dashboard →
+              </Link>
+            ) : (
+              <>
+                <Link to="/login" className="lp-btn-ghost">
+                  Entrar
+                </Link>
+                <Link to="/login?modo=cadastro" className="lp-btn-primary">
+                  Teste grátis por 15 dias
+                </Link>
+              </>
+            )}
           </div>
 
           <button
@@ -175,11 +183,11 @@ function LandingNav({ onSectionClick }) {
         {[['modulos', 'Módulos'], ['funcionalidades', 'Funcionalidades'], ['como-funciona', 'Como Funciona'], ['seguranca', 'Segurança'], ['faq', 'FAQ']].map(([id, label]) => (
           <a key={id} href={`#${id}`} onClick={(e) => { e.preventDefault(); handleLink(id) }}>{label}</a>
         ))}
-        <Link to={destination} onClick={() => setMobileOpen(false)}>
-          Dashboard
+        <Link to={user ? '/dashboard' : '/login'} onClick={() => setMobileOpen(false)}>
+          {user ? 'Dashboard' : 'Entrar'}
         </Link>
-        <Link to={destination} className="lp-btn-primary" style={{ textAlign: 'center', marginTop: 8 }} onClick={() => setMobileOpen(false)}>
-          {buttonLabel}
+        <Link to={user ? '/dashboard' : '/login?modo=cadastro'} className="lp-btn-primary" style={{ textAlign: 'center', marginTop: 8 }} onClick={() => setMobileOpen(false)}>
+          {user ? 'Acessar Dashboard →' : 'Teste grátis por 15 dias'}
         </Link>
       </div>
     </>
@@ -207,15 +215,28 @@ function LandingHero({ scrollTo }) {
               Controle ordens de serviço, estoque, clientes, financeiro e muito mais em um sistema feito especialmente para lojas de celulares e assistência técnica.
             </p>
             <div className="lp-hero-actions">
-              <Link to={destination} className="lp-btn-primary">
-                {buttonLabel}
-              </Link>
-              <button
-                className="lp-btn-secondary"
-                onClick={() => scrollTo('modulos')}
-              >
-                Conhecer módulos
-              </button>
+              {user ? (
+                <>
+                  <Link to="/dashboard" className="lp-btn-primary">
+                    Acessar Dashboard →
+                  </Link>
+                  <button
+                    className="lp-btn-secondary"
+                    onClick={() => scrollTo('modulos')}
+                  >
+                    Conhecer módulos
+                  </button>
+                </>
+              ) : (
+                <>
+                  <Link to="/login?modo=cadastro" className="lp-btn-primary">
+                    Teste grátis por 15 dias
+                  </Link>
+                  <Link to="/login" className="lp-btn-secondary">
+                    Acessar sistema
+                  </Link>
+                </>
+              )}
             </div>
 
             <div className="lp-hero-stats">

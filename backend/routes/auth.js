@@ -162,7 +162,8 @@ router.post('/register-store', async (req, res) => {
         email: created.ownerEmail,
         ownerEmail: created.ownerEmail,
         nickname: created.nickname,
-        status: 'pending_activation'
+        status: 'active',
+        plan: 'trial'
       },
       user: {
         id: created.userId,

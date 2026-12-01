@@ -1,6 +1,6 @@
 import api from '../api/client'
-import React, { useState } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import React, { useEffect, useState } from 'react'
+import { useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { Lock, Mail, Eye, EyeOff, AlertCircle, CheckCircle2 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import itechCloudIcon from '../assets/itechcloud-icon.svg'
@@ -8,8 +8,15 @@ import itechCloudIcon from '../assets/itechcloud-icon.svg'
 export default function Login() {
   const { login, establishSession } = useAuth()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
 
-  const [mode, setMode] = useState('login') // 'login' | 'register'
+  const [mode, setMode] = useState(() => (searchParams.get('modo') === 'cadastro' ? 'register' : 'login')) // 'login' | 'register'
+
+  useEffect(() => {
+    const modo = searchParams.get('modo')
+    if (modo === 'cadastro') setMode('register')
+    else if (modo === 'login') setMode('login')
+  }, [searchParams])
   const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -86,16 +93,21 @@ export default function Login() {
 
     setLoading(true)
     try {
+      const email = identifier.trim()
       await api.post('/auth/register-store', {
-        email: identifier.trim(),
+        email,
         erpPassword: password,
         confirmErpPassword: confirmPassword,
       })
-      navigate('/aguardando-ativacao', {
-        state: {
-          message: 'Conta criada com sucesso! Sua loja está aguardando ativação.',
-        },
-      })
+      try {
+        await login(email, password)
+        navigate('/dashboard', { replace: true })
+      } catch {
+        setSuccessMsg('Conta criada com sucesso! Use seu e-mail e senha para entrar.')
+        setMode('login')
+        setPassword('')
+        setConfirmPassword('')
+      }
     } catch (err) {
       setError(err.response?.data?.error || 'Não foi possível criar sua conta. Tente novamente.')
     } finally {
