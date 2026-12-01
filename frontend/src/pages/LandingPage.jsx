@@ -9,6 +9,7 @@ import {
 import { useAuth } from '../context/AuthContext'
 import itechCloudIcon from '../assets/itechcloud-icon.svg'
 import './LandingPage.css'
+import itechMotionVideo from '../assets/itech-motion-experience.mp4'
 
 /* ================================================================
    iTechCloud — Landing Page Institucional
@@ -205,9 +206,6 @@ function LandingHero({ scrollTo }) {
       <div className="lp-container">
         <div className="lp-hero-inner">
           <div>
-            <div className="lp-hero-badge">
-              <Rocket size={14} strokeWidth={1.75} className="text-[#FFBE0B]" /> Sistema completo para assistência técnica
-            </div>
             <h1 className="lp-hero-title">
               Gestão profissional para sua <span className="accent">loja de celulares</span>
             </h1>
@@ -255,53 +253,20 @@ function LandingHero({ scrollTo }) {
             </div>
           </div>
 
-          {/* Mockup visual */}
+          {/* Vídeo Motion Experience */}
           <div className="lp-hero-visual">
-            <div className="lp-mockup">
-              <div className="lp-mockup-bar">
-                <div className="lp-mockup-dots">
-                  <span /><span /><span />
-                </div>
-                <div className="lp-mockup-url">itechcloud.app</div>
-              </div>
-              <div className="lp-mockup-body">
-                <div className="lp-mockup-header">
-                  <span className="lp-mockup-title">Dashboard</span>
-                  <span className="lp-mockup-badge">Ao vivo</span>
-                </div>
-                <div className="lp-mockup-cards">
-                  <div className="lp-mockup-card">
-                    <div className="lp-mockup-card-label">OS Abertas</div>
-                    <div className="lp-mockup-card-value yellow">24</div>
-                  </div>
-                  <div className="lp-mockup-card">
-                    <div className="lp-mockup-card-label">Faturamento</div>
-                    <div className="lp-mockup-card-value green">R$8.420</div>
-                  </div>
-                  <div className="lp-mockup-card">
-                    <div className="lp-mockup-card-label">Clientes</div>
-                    <div className="lp-mockup-card-value">341</div>
-                  </div>
-                  <div className="lp-mockup-card">
-                    <div className="lp-mockup-card-label">Estoque</div>
-                    <div className="lp-mockup-card-value">187 itens</div>
-                  </div>
-                </div>
-                <div className="lp-mockup-list">
-                  {[
-                    { text: 'iPhone 13 — Troca de tela', status: 'Em andamento', cls: 'inprogress', color: '#818cf8' },
-                    { text: 'Samsung A54 — Placa queimada', status: 'Aguardando', cls: 'pending', color: '#f59e0b' },
-                    { text: 'Motorola G84 — Troca de bateria', status: 'Concluído', cls: 'done', color: '#22c55e' },
-                  ].map((row, i) => (
-                    <div key={i} className="lp-mockup-row">
-                      <span className="lp-mockup-row-dot" style={{ background: row.color }} />
-                      <span className="lp-mockup-row-text">{row.text}</span>
-                      <span className={`lp-mockup-row-status ${row.cls}`}>{row.status}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
+            <video
+              src={itechMotionVideo}
+              autoPlay
+              loop
+              muted
+              playsInline
+              preload="metadata"
+              aria-label="Demonstração do sistema iTech Cloud"
+              className="w-full h-auto rounded-2xl border border-white/10 shadow-[0_20px_50px_rgba(0,0,0,0.55)] bg-[#111111]"
+            >
+              Seu navegador não suporta a reprodução de vídeo.
+            </video>
           </div>
         </div>
       </div>
