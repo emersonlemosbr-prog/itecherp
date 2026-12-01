@@ -9,7 +9,7 @@ import {
 import { useAuth } from '../context/AuthContext'
 import itechCloudIcon from '../assets/itechcloud-icon.svg'
 import './LandingPage.css'
-import itechMotionVideo from '../assets/itech-motion-experience.mp4'
+import itechHeroDevices from '../assets/itech-hero-devices.webp'
 
 /* ================================================================
    iTechCloud — Landing Page Institucional
@@ -253,20 +253,13 @@ function LandingHero({ scrollTo }) {
             </div>
           </div>
 
-          {/* Vídeo Motion Experience */}
+          {/* Composição visual Monitor + Tablet + Smartphone */}
           <div className="lp-hero-visual">
-            <video
-              src={itechMotionVideo}
-              autoPlay
-              loop
-              muted
-              playsInline
-              preload="metadata"
-              aria-label="Demonstração do sistema iTech Cloud"
-              className="w-full h-auto rounded-2xl border border-white/10 shadow-[0_20px_50px_rgba(0,0,0,0.55)] bg-[#111111]"
-            >
-              Seu navegador não suporta a reprodução de vídeo.
-            </video>
+            <img
+              src={itechHeroDevices}
+              alt="iTech Cloud exibido em monitor, tablet e smartphone"
+              className="w-full h-auto rounded-2xl object-contain shadow-[0_20px_50px_rgba(0,0,0,0.55)]"
+            />
           </div>
         </div>
       </div>
