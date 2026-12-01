@@ -7,7 +7,7 @@ import {
   ChevronDown, Layers, ArrowRight
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
-import itechCloudIcon from '../assets/itechcloud-icon.svg'
+import itechCloudLogo from '../assets/itechcloud-logo-horizontal.png'
 import './LandingPage.css'
 import itechHeroDevices from '../assets/itech-hero-devices.webp'
 
@@ -136,9 +136,9 @@ function LandingNav({ onSectionClick }) {
         <div className="lp-nav-inner">
           <a href="#inicio" className="lp-nav-logo" onClick={(e) => { e.preventDefault(); onSectionClick('inicio') }}>
             <img
-              src={itechCloudIcon}
+              src={itechCloudLogo}
               alt="iTechCloud"
-              className="lp-nav-brand-icon"
+              className="h-9 sm:h-11 w-auto max-w-[180px] sm:max-w-[220px] object-contain"
             />
           </a>
 
@@ -842,11 +842,11 @@ function LandingFooter({ scrollTo }) {
           <div>
             <div className="lp-nav-logo" style={{ display: 'inline-flex', marginBottom: 0 }}>
               <img
-                src={itechCloudIcon}
+                src={itechCloudLogo}
                 alt="iTechCloud"
                 loading="lazy"
                 decoding="async"
-                className="lp-nav-brand-icon"
+                className="h-10 sm:h-12 w-auto max-w-[220px] object-contain"
               />
             </div>
             <p className="lp-footer-brand-desc">
