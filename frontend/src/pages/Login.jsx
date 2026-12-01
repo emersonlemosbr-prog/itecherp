@@ -195,11 +195,11 @@ export default function Login() {
         {/* Card Principal */}
         <div className="bg-[#111111] border border-white/[0.08] rounded-2xl p-6 sm:p-7 shadow-2xl shadow-black/80">
           {/* Alternância Entrar / Criar conta */}
-          <div className="grid grid-cols-2 p-1 rounded-xl bg-[#1a1a1a] border border-white/[0.06] mb-6">
+          <div className="grid grid-cols-2 p-1 rounded-full bg-[#1a1a1a] border border-white/[0.06] mb-6">
             <button
               type="button"
               onClick={() => switchMode('login')}
-              className={`py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+              className={`py-2 text-xs font-semibold rounded-full transition-all cursor-pointer ${
                 mode === 'login'
                   ? 'bg-[#FFBE0B] text-[#0a0a0a] shadow-sm'
                   : 'text-gray-400 hover:text-white'
@@ -210,7 +210,7 @@ export default function Login() {
             <button
               type="button"
               onClick={() => switchMode('register')}
-              className={`py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+              className={`py-2 text-xs font-semibold rounded-full transition-all cursor-pointer ${
                 mode === 'register'
                   ? 'bg-[#FFBE0B] text-[#0a0a0a] shadow-sm'
                   : 'text-gray-400 hover:text-white'
@@ -336,7 +336,7 @@ export default function Login() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full h-11 mt-2 px-4 rounded-xl bg-[#FFBE0B] hover:bg-[#f5b400] text-[#0a0a0a] font-bold text-sm tracking-wide shadow-lg shadow-[#FFBE0B]/20 flex items-center justify-center gap-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              className="w-full h-11 mt-2 px-4 rounded-full bg-[#FFBE0B] hover:bg-[#f5b400] text-[#0a0a0a] font-bold text-sm tracking-wide shadow-lg shadow-[#FFBE0B]/20 flex items-center justify-center gap-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
               {loading ? (
                 <>
@@ -358,7 +358,7 @@ export default function Login() {
               type="button"
               disabled={loading}
               onClick={handleGoogleAuth}
-              className="w-full h-11 px-4 rounded-xl bg-white hover:bg-gray-100 text-[#1f1f1f] font-semibold text-sm flex items-center justify-center gap-2.5 border border-gray-200 transition-all cursor-pointer disabled:opacity-50"
+              className="w-full h-11 px-4 rounded-full bg-white hover:bg-gray-100 text-[#1f1f1f] font-semibold text-sm flex items-center justify-center gap-2.5 border border-gray-200 transition-all cursor-pointer disabled:opacity-50"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
                 <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
