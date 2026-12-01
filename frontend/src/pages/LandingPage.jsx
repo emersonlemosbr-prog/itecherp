@@ -138,7 +138,7 @@ function LandingNav({ onSectionClick }) {
             <img
               src={itechCloudLogo}
               alt="iTechCloud"
-              className="h-9 sm:h-11 w-auto max-w-[180px] sm:max-w-[220px] object-contain"
+              className="w-[230px] lg:w-[240px] h-auto object-contain shrink-0"
             />
           </a>
 
@@ -846,7 +846,7 @@ function LandingFooter({ scrollTo }) {
                 alt="iTechCloud"
                 loading="lazy"
                 decoding="async"
-                className="h-10 sm:h-12 w-auto max-w-[220px] object-contain"
+                className="w-[240px] sm:w-[320px] h-auto object-contain"
               />
             </div>
             <p className="lp-footer-brand-desc">

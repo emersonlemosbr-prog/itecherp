@@ -196,7 +196,7 @@ export default function Login() {
             <img
               src={itechCloudVerticalLogo}
               alt="iTechCloud"
-              className="h-20 sm:h-24 w-auto object-contain"
+              className="h-[135px] sm:h-[165px] w-auto object-contain"
             />
           </Link>
           <p className="text-gray-400 text-xs">
