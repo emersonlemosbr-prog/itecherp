@@ -258,7 +258,7 @@ function LandingHero({ scrollTo }) {
             <img
               src={itechHeroDevices}
               alt="iTech Cloud exibido em monitor, tablet e smartphone"
-              className="w-full h-auto rounded-2xl object-contain shadow-[0_20px_50px_rgba(0,0,0,0.55)]"
+              className="w-full h-auto lg:w-[116%] lg:max-w-none rounded-2xl object-contain shadow-[0_20px_50px_rgba(0,0,0,0.55)]"
             />
           </div>
         </div>
