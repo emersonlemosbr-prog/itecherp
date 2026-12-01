@@ -15,7 +15,7 @@
 function renderPasswordResetEmail({
   userName = '',
   resetUrl = 'https://itechcloud.app/redefinir-senha?token=DEMO_TOKEN',
-  logoUrl = 'https://itechcloud.app/assets/itech-logo-DFKQ73Sa.png',
+  logoUrl = 'https://itechcloud.app/itechcloud-logo-horizontal.png',
   systemName = 'iTechCloud',
   validityText = '60 minutos'
 } = {}) {
@@ -48,9 +48,9 @@ function renderPasswordResetEmail({
       width: 100% !important;
       min-width: 100% !important;
       height: 100% !important;
-      background-color: #f4f5f7;
+      background-color: #0a0a0a;
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-      color: #111111;
+      color: #ffffff;
       -webkit-font-smoothing: antialiased;
     }
     .email-container {
@@ -83,7 +83,7 @@ function renderPasswordResetEmail({
         padding-right: 14px !important;
       }
       .logo-img {
-        width: 86px !important;
+        width: 180px !important;
         height: auto !important;
       }
       .btn-table {
@@ -117,11 +117,11 @@ function renderPasswordResetEmail({
           
           <!-- Cabeçalho com Logomarca Oficial -->
           <tr>
-            <td align="center" style="padding: 44px 32px 24px 32px; background-color: #ffffff;">
+            <td align="center" style="padding: 36px 32px 24px 32px; background-color: #0a0a0a;">
               <table border="0" cellpadding="0" cellspacing="0" role="presentation">
                 <tr>
                   <td align="center">
-                    <img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(systemName)}" width="98" height="98" class="logo-img" style="width:98px; height:98px; max-width:98px; border-radius:18px; display:block; object-contain:contain; margin:0 auto;" />
+                    <img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(systemName)}" width="220" class="logo-img" style="width:220px; max-width:100%; height:auto; display:block; margin:0 auto;" />
                   </td>
                 </tr>
               </table>
@@ -130,14 +130,14 @@ function renderPasswordResetEmail({
 
           <!-- Divisória sutil superior -->
           <tr>
-            <td style="padding: 0 44px;">
-              <div style="border-top: 1px solid #f1f3f5; font-size: 1px; line-height: 1px;">&nbsp;</div>
+            <td style="padding: 0 44px; background-color: #111111;">
+              <div style="border-top: 1px solid #262626; font-size: 1px; line-height: 1px;">&nbsp;</div>
             </td>
           </tr>
 
           <!-- Corpo do E-mail -->
           <tr>
-            <td align="left" class="card-body" style="padding: 40px 44px 40px 44px; background-color: #ffffff;">
+            <td align="left" class="card-body" style="padding: 40px 44px 40px 44px; background-color: #111111; color: #e5e7eb;">
               <!-- Título -->
               <h1 style="margin: 0 0 24px 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 25px; font-weight: 800; color: #111111; letter-spacing: -0.5px; line-height: 1.25;">
                 Redefinição de senha
@@ -208,12 +208,9 @@ function renderPasswordResetEmail({
 
           <!-- Rodapé Institucional Discreto -->
           <tr>
-            <td align="center" style="padding: 24px 32px 32px 32px; background-color: #fafbfc; border-top: 1px solid #f1f3f5;">
-              <p style="margin: 0 0 4px 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 13px; font-weight: 800; color: #111111; letter-spacing: -0.2px;">
-                ${escapeHtml(systemName)}
-              </p>
-              <p style="margin: 0 0 12px 0; font-size: 12px; color: #6b7280; line-height: 1.4;">
-                Gestão inteligente para o seu negócio.
+            <td align="center" style="padding: 24px 32px 32px 32px; background-color: #0a0a0a; border-top: 1px solid #262626;">
+              <p style="margin: 0 0 8px 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 13px; font-weight: 700; color: #ffffff; letter-spacing: -0.2px;">
+                iTech Cloud — Gestão inteligente para sua empresa.
               </p>
               <p style="margin: 0; font-size: 11px; color: #9ca3af; line-height: 1.4;">
                 Este é um e-mail automático. Por favor, não responda a esta mensagem.

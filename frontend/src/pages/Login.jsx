@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { Lock, Mail, Eye, EyeOff, AlertCircle, CheckCircle2 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
-import itechCloudIcon from '../assets/itechcloud-icon.svg'
+import itechCloudLogo from '../assets/itechcloud-logo-horizontal.png'
 
 export default function Login() {
   const { login, establishSession } = useAuth()
@@ -194,9 +194,9 @@ export default function Login() {
         <div className="flex flex-col items-center mb-6 text-center">
           <Link to="/" className="inline-block transition-transform hover:scale-105 mb-2" title="iTechCloud">
             <img
-              src={itechCloudIcon}
+              src={itechCloudLogo}
               alt="iTechCloud"
-              className="w-20 h-20 sm:w-24 sm:h-24 object-contain drop-shadow-[0_8px_24px_rgba(255,190,11,0.22)] rounded-2xl"
+              className="h-12 sm:h-14 w-auto max-w-[240px] object-contain"
             />
           </Link>
           <p className="text-gray-400 text-xs">

@@ -135,11 +135,11 @@ function getOfficialLogoUrl() {
   if (envLogo && envLogo.trim()) {
     const cleanLogo = envLogo.trim();
     if (cleanLogo.includes('erp.itechcelulareinformatica.com.br') || cleanLogo.includes('itechcelulareinformatica.com.br')) {
-      return `${getAppBaseUrl()}/assets/itech-logo-DFKQ73Sa.png`;
+      return `${getAppBaseUrl()}/itechcloud-logo-horizontal.png`;
     }
     return cleanLogo;
   }
-  return `${getAppBaseUrl()}/assets/itech-logo-DFKQ73Sa.png`;
+  return `${getAppBaseUrl()}/itechcloud-logo-horizontal.png`;
 }
 
 module.exports = {
