@@ -301,15 +301,16 @@ test('Cadastro simplificado com Google: autoCreate, trial 15 dias, email_verifie
     assert.equal(loginTabData.status, 'new_store');
     assert.equal(loginTabData.code, 'NEEDS_REGISTRATION');
 
-    // 3. Aba Criar conta (autoCreate: true) cria loja em trial de 15 dias e retorna JWT
+    // 3. Aba Criar conta (autoCreate: true) cria loja com storeName informado em trial de 15 dias e retorna JWT
     const createRes = await fetch(`${baseUrl}/api/auth/google`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ credential: 'tok-new', autoCreate: true }),
+      body: JSON.stringify({ credential: 'tok-new', autoCreate: true, storeName: 'Loja Google Real' }),
     });
     assert.equal(createRes.status, 201);
     const createData = await createRes.json();
     assert.ok(createData.token);
+    assert.equal(createData.store.name, 'Loja Google Real');
     assert.equal(createData.store.plan, 'trial');
     assert.equal(createData.store.status, 'active');
 

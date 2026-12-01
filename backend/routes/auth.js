@@ -373,8 +373,12 @@ router.post('/google', async (req, res) => {
 
     // 3. Cenário: Usuário novo (não existe loja com esse Google ID nem com esse e-mail)
     if (autoCreate) {
+      const requestedStoreName = typeof req.body?.storeName === 'string'
+        ? req.body.storeName.trim().slice(0, 120)
+        : '';
       const internalPassword = crypto.randomBytes(24).toString('hex');
       const created = await createStoreWithInitialData({
+        storeName: requestedStoreName || undefined,
         ownerName: name || email.split('@')[0],
         ownerEmail: email,
         googleId,

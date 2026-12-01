@@ -1,7 +1,7 @@
 import api from '../api/client'
 import React, { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams, Link } from 'react-router-dom'
-import { Lock, Mail, Eye, EyeOff, AlertCircle, CheckCircle2 } from 'lucide-react'
+import { Lock, Mail, Eye, EyeOff, AlertCircle, CheckCircle2, Store } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import itechCloudVerticalLogo from '../assets/itechcloud-logo-vertical.png'
 
@@ -11,6 +11,7 @@ export default function Login() {
   const [searchParams] = useSearchParams()
 
   const [mode, setMode] = useState(() => (searchParams.get('modo') === 'cadastro' ? 'register' : 'login')) // 'login' | 'register'
+  const [storeName, setStoreName] = useState('')
 
   useEffect(() => {
     const modo = searchParams.get('modo')
@@ -78,6 +79,10 @@ export default function Login() {
     setError('')
     setSuccessMsg('')
 
+    if (!storeName.trim()) {
+      setError('Informe o nome da loja.')
+      return
+    }
     if (password.length < 6) {
       setError('A senha deve ter no mínimo 6 caracteres.')
       return
@@ -95,6 +100,7 @@ export default function Login() {
     try {
       const email = identifier.trim()
       await api.post('/auth/register-store', {
+        storeName: storeName.trim(),
         email,
         erpPassword: password,
         confirmErpPassword: confirmPassword,
@@ -118,6 +124,10 @@ export default function Login() {
   function handleGoogleAuth() {
     setError('')
     setSuccessMsg('')
+    if (mode === 'register' && !storeName.trim()) {
+      setError('Informe o nome da loja antes de cadastrar com Google.')
+      return
+    }
     const googleClientId =
       import.meta.env.VITE_GOOGLE_CLIENT_ID ||
       '43080907809-1ddca943lpqqgbnivdlf3qa40h42u8kk.apps.googleusercontent.com'
@@ -137,6 +147,7 @@ export default function Login() {
           const { data } = await api.post('/auth/google', {
             credential: response.credential,
             autoCreate: mode === 'register',
+            ...(mode === 'register' ? { storeName: storeName.trim() } : {}),
           })
           if (data.token && data.user) {
             establishSession(data)
@@ -248,6 +259,26 @@ export default function Login() {
               <div className="flex items-start gap-2.5 text-xs text-emerald-300 bg-emerald-950/40 border border-emerald-800/60 rounded-xl p-3">
                 <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-400" />
                 <span className="leading-relaxed">{successMsg}</span>
+              </div>
+            )}
+
+            {mode === 'register' && (
+              <div>
+                <label className="block text-xs font-semibold text-gray-300 mb-1.5 tracking-wide">
+                  Nome da loja
+                </label>
+                <div className="relative">
+                  <Store size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500" />
+                  <input
+                    type="text"
+                    maxLength={120}
+                    className="w-full h-11 bg-[#1a1a1a] border border-white/[0.08] rounded-xl pl-10 pr-3.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-[#FFBE0B] focus:ring-1 focus:ring-[#FFBE0B] transition-all"
+                    value={storeName}
+                    onChange={(e) => setStoreName(e.target.value)}
+                    placeholder="Ex.: iTech Celular e Informática"
+                    required
+                  />
+                </div>
               </div>
             )}
 
