@@ -1,5 +1,5 @@
 import api from '../api/client'
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { Lock, Mail, Eye, EyeOff, AlertCircle, CheckCircle2, Store } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
@@ -121,80 +121,152 @@ export default function Login() {
     }
   }
 
-  function handleGoogleAuth() {
-    setError('')
-    setSuccessMsg('')
-    if (mode === 'register' && !storeName.trim()) {
-      setError('Informe o nome da loja antes de cadastrar com Google.')
-      return
-    }
+  const [googleReady, setGoogleReady] = useState(() => Boolean(window.google?.accounts?.id))
+  const modeRef = useRef(mode)
+  const storeNameRef = useRef(storeName)
+  const googleButtonRef = useRef(null)
+  const gisInitializedRef = useRef(false)
+
+  useEffect(() => {
+    modeRef.current = mode
+  }, [mode])
+
+  useEffect(() => {
+    storeNameRef.current = storeName
+  }, [storeName])
+
+  useEffect(() => {
+    let cancelled = false
+    let pollTimer = null
+
     const googleClientId =
       import.meta.env.VITE_GOOGLE_CLIENT_ID ||
       '43080907809-1ddca943lpqqgbnivdlf3qa40h42u8kk.apps.googleusercontent.com'
 
-    if (!window.google?.accounts?.id) {
-      setError('Serviço do Google ainda carregando. Tente novamente em instantes.')
-      return
-    }
+    const handleCredentialResponse = async (response) => {
+      if (!response?.credential) return
 
-    window.google.accounts.id.initialize({
-      client_id: googleClientId,
-      callback: async (response) => {
-        if (!response?.credential) return
-        setLoading(true)
-        setError('')
-        try {
-          const { data } = await api.post('/auth/google', {
+      const currentMode = modeRef.current
+      const currentStoreName = storeNameRef.current.trim()
+
+      console.info('[GOOGLE_AUTH] Credencial recebida', { mode: currentMode })
+
+      if (currentMode === 'register' && !currentStoreName) {
+        setError('Informe o nome da loja antes de cadastrar com Google.')
+        return
+      }
+
+      setLoading(true)
+      setError('')
+      setSuccessMsg('')
+
+      try {
+        console.info('[GOOGLE_AUTH] Enviando POST /api/auth/google', {
+          autoCreate: currentMode === 'register',
+        })
+        const { data } = await api.post('/auth/google', {
+          credential: response.credential,
+          autoCreate: currentMode === 'register',
+          ...(currentMode === 'register' ? { storeName: currentStoreName } : {}),
+        })
+
+        console.info('[GOOGLE_AUTH] Resposta recebida', {
+          status: data?.status || 'authenticated',
+          hasToken: Boolean(data?.token),
+          hasUser: Boolean(data?.user),
+        })
+
+        if (data?.token && data?.user) {
+          establishSession(data)
+          console.info('[GOOGLE_AUTH] Sessão estabelecida')
+          console.info('[GOOGLE_AUTH] Redirecionando para /dashboard')
+          navigate('/dashboard', { replace: true })
+          return
+        }
+
+        if (data?.status === 'new_store' || data?.code === 'NEEDS_REGISTRATION') {
+          setMode('register')
+          setError('Nenhuma conta encontrada para este Google. Preencha o nome da loja e clique no botão do Google para iniciar seu teste grátis.')
+          return
+        }
+
+        if (data?.status === 'needs_link_confirmation' || data?.code === 'NEEDS_LINKING') {
+          const pwd = window.prompt(
+            data.message || 'Informe a senha atual da sua loja para vincular o Google:'
+          )
+          if (!pwd) return
+          const { data: linkData } = await api.post('/auth/google', {
             credential: response.credential,
-            autoCreate: mode === 'register',
-            ...(mode === 'register' ? { storeName: storeName.trim() } : {}),
+            linkPassword: pwd,
           })
-          if (data.token && data.user) {
-            establishSession(data)
+          if (linkData?.token && linkData?.user) {
+            establishSession(linkData)
+            console.info('[GOOGLE_AUTH] Sessão estabelecida')
+            console.info('[GOOGLE_AUTH] Redirecionando para /dashboard')
             navigate('/dashboard', { replace: true })
             return
           }
-          if (data.status === 'new_store' || data.code === 'NEEDS_REGISTRATION') {
-            setMode('register')
-            setError('Nenhuma conta encontrada para este Google. Clique em "Cadastrar com Google" para iniciar seu teste grátis.')
-            return
-          }
-          if (data.status === 'needs_link_confirmation' || data.code === 'NEEDS_LINKING') {
-            const pwd = window.prompt(
-              data.message || 'Informe a senha atual da sua loja para vincular o Google:'
-            )
-            if (!pwd) return
-            const { data: linkData } = await api.post('/auth/google', {
-              credential: response.credential,
-              linkPassword: pwd,
-            })
-            if (linkData.token && linkData.user) {
-              establishSession(linkData)
-              navigate('/dashboard', { replace: true })
-              return
-            }
-            setError(linkData.error || 'Não foi possível vincular a conta Google.')
-            return
-          }
-          setError(data.error || 'Falha ao autenticar com Google.')
-        } catch (err) {
-          const errData = err.response?.data
-          if (errData?.code === 'STORE_SUSPENDED') {
-            navigate('/loja-suspensa', { state: errData })
-            return
-          }
-          if (errData?.code === 'STORE_PENDING') {
-            navigate('/aguardando-ativacao', { state: errData })
-            return
-          }
-          setError(errData?.error || 'Erro ao autenticar com Google. Tente novamente.')
-        } finally {
-          setLoading(false)
+          setError(linkData?.error || 'Não foi possível vincular a conta Google.')
+          return
         }
-      },
-    })
-    window.google.accounts.id.prompt()
-  }
+
+        setError(data?.error || 'Falha ao autenticar com Google.')
+      } catch (err) {
+        const errData = err.response?.data
+        if (errData?.code === 'STORE_SUSPENDED') {
+          navigate('/loja-suspensa', { state: errData })
+          return
+        }
+        if (errData?.code === 'STORE_PENDING') {
+          navigate('/aguardando-ativacao', { state: errData })
+          return
+        }
+        setError(errData?.error || 'Erro ao autenticar com Google. Tente novamente.')
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    const initAndRenderGoogleButton = () => {
+      if (cancelled) return false
+      const gis = window.google?.accounts?.id
+      if (!gis || !googleButtonRef.current) return false
+
+      if (!gisInitializedRef.current) {
+        gis.initialize({
+          client_id: googleClientId,
+          callback: handleCredentialResponse,
+        })
+        gisInitializedRef.current = true
+      }
+
+      googleButtonRef.current.innerHTML = ''
+      gis.renderButton(googleButtonRef.current, {
+        theme: 'outline',
+        size: 'large',
+        shape: 'pill',
+        width: 340,
+        text: mode === 'register' ? 'signup_with' : 'continue_with',
+      })
+      setGoogleReady(true)
+      return true
+    }
+
+    if (!initAndRenderGoogleButton()) {
+      let attempts = 0
+      pollTimer = setInterval(() => {
+        attempts += 1
+        if (initAndRenderGoogleButton() || attempts >= 25) {
+          clearInterval(pollTimer)
+        }
+      }, 200)
+    }
+
+    return () => {
+      cancelled = true
+      if (pollTimer) clearInterval(pollTimer)
+    }
+  }, [mode, establishSession, navigate])
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-[#0a0a0a] text-white p-4 relative overflow-x-hidden font-['Inter',sans-serif]">
@@ -401,20 +473,17 @@ export default function Login() {
               <div className="flex-1 h-px bg-white/[0.08]" />
             </div>
 
-            <button
-              type="button"
-              disabled={loading}
-              onClick={handleGoogleAuth}
-              className="w-full h-11 px-4 rounded-full bg-white hover:bg-gray-100 text-[#1f1f1f] font-semibold text-sm flex items-center justify-center gap-2.5 border border-gray-200 transition-all cursor-pointer disabled:opacity-50"
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-                <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
-                <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" />
-                <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
-                <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
-              </svg>
-              <span>{mode === 'login' ? 'Continuar com Google' : 'Cadastrar com Google'}</span>
-            </button>
+            <div className="w-full flex flex-col items-center">
+              <div
+                ref={googleButtonRef}
+                className={`w-full flex justify-center min-h-[44px] ${loading ? 'pointer-events-none opacity-50' : ''}`}
+              />
+              {!googleReady && (
+                <p className="mt-2 text-xs text-gray-500">
+                  Carregando login com Google...
+                </p>
+              )}
+            </div>
           </form>
         </div>
       </div>
