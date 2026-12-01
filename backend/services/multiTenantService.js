@@ -1,4 +1,5 @@
 // services/multiTenantService.js
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const db = require('../db/database');
 
@@ -88,31 +89,82 @@ function extractDateOnlyString(val) {
   return String(val).slice(0, 10);
 }
 
+const SUSPENSION_COLUMNS = {
+  suspended_at: 'TIMESTAMPTZ',
+  suspension_reason: 'TEXT',
+  suspended_by_name: 'VARCHAR(255)'
+};
 let suspensionColsEnsured = false;
+let suspensionColsPromise = null;
+
 async function ensureStoreSuspensionColumns() {
   if (suspensionColsEnsured) return;
-  try {
-    if (db.exec) {
-      await db.exec(`
-        ALTER TABLE stores ADD COLUMN IF NOT EXISTS suspended_at TIMESTAMPTZ;
-        ALTER TABLE stores ADD COLUMN IF NOT EXISTS suspension_reason TEXT;
-        ALTER TABLE stores ADD COLUMN IF NOT EXISTS suspended_by_name VARCHAR(255);
-      `);
-      suspensionColsEnsured = true;
-      return;
-    }
-  } catch (_) {}
+  if (suspensionColsPromise) return suspensionColsPromise;
 
-  try {
-    await db.query('ALTER TABLE stores ADD COLUMN IF NOT EXISTS suspended_at TIMESTAMPTZ');
-  } catch (_) {}
-  try {
-    await db.query('ALTER TABLE stores ADD COLUMN IF NOT EXISTS suspension_reason TEXT');
-  } catch (_) {}
-  try {
-    await db.query('ALTER TABLE stores ADD COLUMN IF NOT EXISTS suspended_by_name VARCHAR(255)');
-  } catch (_) {}
-  suspensionColsEnsured = true;
+  suspensionColsPromise = (async () => {
+    try {
+      if (typeof db.isSqlite === 'boolean' && db.isSqlite) {
+        const columns = await db.query('PRAGMA table_info(stores)');
+        const sqliteExisting = new Set(columns.map(column => column.name));
+        for (const column of Object.keys(SUSPENSION_COLUMNS)) {
+          if (!sqliteExisting.has(column)) {
+            const sqliteType = column === 'suspended_at' ? 'TEXT' : column === 'suspended_by_name' ? 'TEXT' : 'TEXT';
+            await db.exec(`ALTER TABLE stores ADD COLUMN ${column} ${sqliteType}`);
+          }
+        }
+        const verifiedColumns = new Set((await db.query('PRAGMA table_info(stores)')).map(column => column.name));
+        const missingSqliteColumns = Object.keys(SUSPENSION_COLUMNS).filter(column => !verifiedColumns.has(column));
+        if (missingSqliteColumns.length) {
+          const error = new Error(`Campos de suspensão ausentes após a migração: ${missingSqliteColumns.join(', ')}.`);
+          error.code = 'STORE_SUSPENSION_SCHEMA_INCOMPLETE';
+          throw error;
+        }
+        suspensionColsEnsured = true;
+        return;
+      }
+
+      const before = await db.query(`
+        SELECT column_name
+        FROM information_schema.columns
+        WHERE table_name = 'stores'
+          AND column_name = ANY($1::text[])
+      `, [Object.keys(SUSPENSION_COLUMNS)]);
+      const existing = new Set(before.map(column => column.column_name));
+
+      for (const [column, type] of Object.entries(SUSPENSION_COLUMNS)) {
+        if (!existing.has(column)) {
+          try {
+            await db.query(`ALTER TABLE stores ADD COLUMN ${column} ${type}`);
+          } catch (cause) {
+            const error = new Error(`Não foi possível criar a coluna stores.${column}. Verifique as permissões DDL do usuário do banco.`);
+            error.code = 'STORE_SUSPENSION_SCHEMA_DDL_FAILED';
+            error.cause = cause;
+            throw error;
+          }
+        }
+      }
+
+      const after = await db.query(`
+        SELECT column_name
+        FROM information_schema.columns
+        WHERE table_name = 'stores'
+          AND column_name = ANY($1::text[])
+      `, [Object.keys(SUSPENSION_COLUMNS)]);
+      const verified = new Set(after.map(column => column.column_name));
+      const missing = Object.keys(SUSPENSION_COLUMNS).filter(column => !verified.has(column));
+      if (missing.length) {
+        const error = new Error(`Campos de suspensão ausentes após a migração: ${missing.join(', ')}.`);
+        error.code = 'STORE_SUSPENSION_SCHEMA_INCOMPLETE';
+        throw error;
+      }
+
+      suspensionColsEnsured = true;
+    } finally {
+      suspensionColsPromise = null;
+    }
+  })();
+
+  return suspensionColsPromise;
 }
 
 /**
@@ -121,8 +173,11 @@ async function ensureStoreSuspensionColumns() {
 async function checkStoreSubscription(storeOrId) {
   await ensureStoreSuspensionColumns();
   let store = storeOrId;
-  if (typeof storeOrId === 'number' || (typeof storeOrId === 'string' && /^\d+$/.test(storeOrId))) {
-    store = await db.queryOne('SELECT * FROM stores WHERE id = $1', [Number(storeOrId)]);
+  const storeId = (typeof storeOrId === 'object' && storeOrId !== null)
+    ? storeOrId.id
+    : storeOrId;
+  if (typeof storeId === 'number' || (typeof storeId === 'string' && /^\d+$/.test(storeId))) {
+    store = await db.queryOne('SELECT * FROM stores WHERE id = $1', [Number(storeId)]);
   }
 
   if (!store) {
@@ -306,20 +361,27 @@ async function createStoreWithInitialData({
   const finalEmail = (ownerEmail || email || '').trim();
   const finalPhone = (contactPhone || phone || '').trim();
 
-  if (!storeName || !storeName.trim()) throw new Error('Informe o nome da loja.');
-  if (!ownerName || !ownerName.trim()) throw new Error('Informe o nome do proprietário.');
   if (!finalEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(finalEmail)) {
     throw new Error('Informe um e-mail válido para o proprietário.');
-  }
-  if (!nickname || !/^[\w.@-]{3,60}$/.test(nickname.trim())) {
-    throw new Error('Informe um nickname válido para o login no ERP (3 a 60 caracteres).');
   }
   if (!erpPassword || erpPassword.length < 6) {
     throw new Error('A senha do ERP deve ter no mínimo 6 caracteres.');
   }
 
+  const emailLocalPart = finalEmail.split('@')[0].replace(/[^\w.@-]/g, '') || 'usuario';
+  const resolvedStoreName = (storeName && storeName.trim()) ? storeName.trim() : 'Minha Loja';
+  const resolvedOwnerName = (ownerName && ownerName.trim()) ? ownerName.trim() : emailLocalPart;
+  const hasExplicitNickname = Boolean(nickname && nickname.trim());
+  let resolvedNickname = hasExplicitNickname ? nickname.trim() : emailLocalPart.slice(0, 48);
+  if (!hasExplicitNickname && resolvedNickname.length < 3) {
+    resolvedNickname = `${resolvedNickname}001`.slice(0, 60);
+  }
+  if (!/^[\w.@-]{3,60}$/.test(resolvedNickname)) {
+    throw new Error('Informe um nickname válido para o login no ERP (3 a 60 caracteres).');
+  }
+
   const cleanOwnerEmail = finalEmail.toLowerCase();
-  const cleanNickname = nickname.trim();
+  let cleanNickname = resolvedNickname;
 
   return db.transaction(async (tx) => {
     // 1. Verificar se o e-mail do proprietário já existe
@@ -341,11 +403,22 @@ async function createStoreWithInitialData({
     }
 
     // 2. Verificar se o nickname operacional já existe
-    const existingUser = await tx.queryOne('SELECT id FROM users WHERE LOWER(username) = $1', [cleanNickname.toLowerCase()]);
+    let existingUser = await tx.queryOne('SELECT id FROM users WHERE LOWER(username) = $1', [cleanNickname.toLowerCase()]);
     if (existingUser) {
-      const err = new Error('Este nickname já está em uso por outro usuário. Escolha outro.');
-      err.statusCode = 409;
-      throw err;
+      if (hasExplicitNickname) {
+        const err = new Error('Este nickname já está em uso por outro usuário. Escolha outro.');
+        err.statusCode = 409;
+        throw err;
+      }
+      const baseNick = cleanNickname.slice(0, 50);
+      for (let attempt = 0; attempt < 5 && existingUser; attempt++) {
+        const suffix = crypto.randomBytes(3).toString('hex');
+        cleanNickname = `${baseNick}_${suffix}`;
+        existingUser = await tx.queryOne('SELECT id FROM users WHERE LOWER(username) = $1', [cleanNickname.toLowerCase()]);
+      }
+      if (existingUser) {
+        cleanNickname = `${baseNick.slice(0, 42)}_${Date.now().toString(36)}`;
+      }
     }
 
     // 3. Hashes de senha
@@ -353,14 +426,14 @@ async function createStoreWithInitialData({
     const erpHash = bcrypt.hashSync(erpPassword, 10);
 
     // 4. Inserir a nova loja
-    const slugBase = storeName.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-').slice(0, 40);
+    const slugBase = resolvedStoreName.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-').slice(0, 40);
     const slug = `${slugBase}-${Date.now().toString(36)}`;
 
     const storeInsert = await tx.queryOne(`
       INSERT INTO stores (name, slug, owner_name, owner_email, owner_password_hash, google_id, status, plan, grace_period_days, contact_phone)
       VALUES ($1, $2, $3, $4, $5, $6, 'pending_activation', $7, 3, $8)
       RETURNING id
-    `, [storeName.trim(), slug, ownerName.trim(), cleanOwnerEmail, ownerHash, googleId, plan, finalPhone || null]);
+    `, [resolvedStoreName, slug, resolvedOwnerName, cleanOwnerEmail, ownerHash, googleId, plan, finalPhone || null]);
 
     const storeId = storeInsert.id;
 
@@ -369,14 +442,14 @@ async function createStoreWithInitialData({
       INSERT INTO users (store_id, full_name, username, password_hash, role, active, is_master, job_title)
       VALUES ($1, $2, $3, $4, 'admin', 1, 1, 'Proprietário')
       RETURNING id
-    `, [storeId, ownerName.trim(), cleanNickname, erpHash]);
+    `, [storeId, resolvedOwnerName, cleanNickname, erpHash]);
 
     const userId = userInsert.id;
 
     // 6. Criar configurações iniciais do sistema para a loja
     const storeSettings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS_TEMPLATE));
-    storeSettings.store.name = storeName.trim();
-    storeSettings.store.trade_name = storeName.trim();
+    storeSettings.store.name = resolvedStoreName;
+    storeSettings.store.trade_name = resolvedStoreName;
     storeSettings.store.email = cleanOwnerEmail;
 
     await tx.query(`

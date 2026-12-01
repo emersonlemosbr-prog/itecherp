@@ -127,8 +127,8 @@ router.post('/register-store', async (req, res) => {
     const confirmPass = req.body.confirmErpPassword || req.body.confirmPassword || req.body.confirm_password;
     const googleId = req.body.googleId || null;
 
-    if (!finalStoreName || !finalOwnerName || !finalEmail || !finalNickname || !finalErpPassword) {
-      return res.status(400).json({ error: 'Preencha todos os campos obrigatórios.' });
+    if (!finalEmail || !finalErpPassword) {
+      return res.status(400).json({ error: 'Informe e-mail e senha para criar sua conta.' });
     }
 
     if (confirmPass && finalErpPassword !== confirmPass) {

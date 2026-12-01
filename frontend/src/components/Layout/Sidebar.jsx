@@ -141,7 +141,7 @@ export default function Sidebar({ open, onClose }) {
                 className={({ isActive }) => `sidebar-link ${isActive ? "sidebar-link-active" : ""}`}
               >
                 <Settings size={15} className="shrink-0" />
-                <span>Configurações da Loja</span>
+                <span>Configurações</span>
               </NavLink>
             </div>
           )}
