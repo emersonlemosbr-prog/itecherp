@@ -240,13 +240,15 @@ export default function Login() {
         gisInitializedRef.current = true
       }
 
+      const containerWidth = googleButtonRef.current.parentElement?.clientWidth || 340
       googleButtonRef.current.innerHTML = ''
       gis.renderButton(googleButtonRef.current, {
-        theme: 'outline',
+        theme: 'filled_black',
         size: 'large',
         shape: 'pill',
-        width: 340,
-        text: mode === 'register' ? 'signup_with' : 'continue_with',
+        width: Math.min(340, containerWidth),
+        text: 'signin_with',
+        logo_alignment: 'center',
       })
       setGoogleReady(true)
       return true
@@ -269,7 +271,27 @@ export default function Login() {
   }, [mode, establishSession, navigate])
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#0a0a0a] text-white p-4 relative overflow-x-hidden font-['Inter',sans-serif]">
+    <div className="min-h-screen flex justify-center bg-[#0a0a0a] text-white pt-8 sm:pt-12 pb-10 px-4 relative overflow-x-hidden font-['Inter',sans-serif]">
+      <style>{`
+        @keyframes loginFormEnter {
+          from {
+            opacity: 0;
+            transform: translateY(8px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+        .login-form-enter {
+          animation: loginFormEnter 280ms ease-out;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .login-form-enter {
+            animation: none;
+          }
+        }
+      `}</style>
       {/* Glow de fundo iTech Cloud */}
       <div
         className="pointer-events-none absolute -top-40 left-1/2 -translate-x-1/2 w-[680px] h-[480px] rounded-full blur-3xl opacity-35"
@@ -278,30 +300,30 @@ export default function Login() {
 
       <div className="w-full max-w-[400px] relative z-10">
         {/* Logotipo superior */}
-        <div className="flex flex-col items-center mb-6 text-center">
-          <Link to="/" className="inline-block transition-transform hover:scale-105 mb-2" title="iTechCloud">
+        <div className="flex flex-col items-center mb-5 text-center">
+          <Link to="/" className="inline-block transition-transform hover:scale-105" title="iTechCloud">
             <img
               src={itechCloudVerticalLogo}
               alt="iTechCloud"
               className="h-[135px] sm:h-[165px] w-auto object-contain"
             />
           </Link>
-          <p className="text-gray-400 text-xs">
-            {mode === 'login' ? 'Acesse sua conta iTech Cloud' : 'Crie sua conta em poucos segundos'}
-          </p>
         </div>
 
         {/* Card Principal */}
         <div className="bg-[#111111] border border-white/[0.08] rounded-2xl p-6 sm:p-7 shadow-2xl shadow-black/80">
           {/* Alternância Entrar / Criar conta */}
-          <div className="grid grid-cols-2 p-1 rounded-full bg-[#1a1a1a] border border-white/[0.06] mb-6">
+          <div className="relative grid grid-cols-2 p-1 rounded-full bg-[#1a1a1a] border border-white/[0.06] mb-6">
+            <span
+              aria-hidden="true"
+              className="absolute top-1 bottom-1 left-1 w-[calc(50%-0.25rem)] rounded-full bg-[#FFBE0B] shadow-sm transition-transform duration-300 ease-in-out motion-reduce:transition-none"
+              style={{ transform: mode === 'register' ? 'translateX(100%)' : 'translateX(0%)' }}
+            />
             <button
               type="button"
               onClick={() => switchMode('login')}
-              className={`py-2 text-xs font-semibold rounded-full transition-all cursor-pointer ${
-                mode === 'login'
-                  ? 'bg-[#FFBE0B] text-[#0a0a0a] shadow-sm'
-                  : 'text-gray-400 hover:text-white'
+              className={`relative z-10 py-2 text-xs font-semibold rounded-full transition-colors duration-200 cursor-pointer ${
+                mode === 'login' ? 'text-[#0a0a0a]' : 'text-gray-400 hover:text-white'
               }`}
             >
               Entrar
@@ -309,17 +331,19 @@ export default function Login() {
             <button
               type="button"
               onClick={() => switchMode('register')}
-              className={`py-2 text-xs font-semibold rounded-full transition-all cursor-pointer ${
-                mode === 'register'
-                  ? 'bg-[#FFBE0B] text-[#0a0a0a] shadow-sm'
-                  : 'text-gray-400 hover:text-white'
+              className={`relative z-10 py-2 text-xs font-semibold rounded-full transition-colors duration-200 cursor-pointer ${
+                mode === 'register' ? 'text-[#0a0a0a]' : 'text-gray-400 hover:text-white'
               }`}
             >
               Criar conta
             </button>
           </div>
 
-          <form onSubmit={mode === 'login' ? handleLogin : handleRegister} className="space-y-4">
+          <form
+            key={mode}
+            onSubmit={mode === 'login' ? handleLogin : handleRegister}
+            className="space-y-4 login-form-enter"
+          >
             {error && (
               <div className="flex items-start gap-2.5 text-xs text-rose-300 bg-rose-950/40 border border-rose-800/60 rounded-xl p-3">
                 <AlertCircle size={16} className="mt-0.5 shrink-0 text-rose-400" />
@@ -476,7 +500,7 @@ export default function Login() {
             <div className="w-full flex flex-col items-center">
               <div
                 ref={googleButtonRef}
-                className={`w-full flex justify-center min-h-[44px] ${loading ? 'pointer-events-none opacity-50' : ''}`}
+                className={`w-full flex justify-center min-h-[44px] rounded-full overflow-hidden ${loading ? 'pointer-events-none opacity-50' : ''}`}
               />
               {!googleReady && (
                 <p className="mt-2 text-xs text-gray-500">
