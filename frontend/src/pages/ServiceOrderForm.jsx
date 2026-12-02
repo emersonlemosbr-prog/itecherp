@@ -12,6 +12,7 @@ import DevicePasswordSection from '../components/ServiceOrder/DevicePasswordSect
 import DeviceChecklistSection from '../components/ServiceOrder/DeviceChecklistSection'
 import { STATUS_LABELS, PAYMENT_METHOD_LABELS, formatCurrency, onlyDigits } from '../utils/format'
 import { getSaoPauloDateString } from '../utils/date'
+import { normalizeServiceOrderDate } from '../utils/serviceOrderDate'
 
 const today = () => getSaoPauloDateString()
 
@@ -108,7 +109,7 @@ export default function ServiceOrderForm() {
 
       setForm({
         brand: data.brand || '', model: data.model || '', imei1: data.imei1 || '', imei2: data.imei2 || '',
-        entry_date: data.entry_date || today(), expected_delivery_date: data.expected_delivery_date || '',
+        entry_date: normalizeServiceOrderDate(data.entry_date), expected_delivery_date: data.expected_delivery_date || '',
         delivery_date: data.delivery_date || '', description: data.description || '', notes: data.notes || '',
         service_price: data.service_price ?? '', parts_cost: data.parts_cost ?? '', supplier_id: data.supplier_id ?? '', additional_costs: data.additional_costs ?? '',
         payment_method: data.payment_method || 'pending', status: data.status || 'received', warranty_days: data.warranty_days ?? settings.documents.warranty_days,
