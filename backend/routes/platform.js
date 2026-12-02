@@ -16,7 +16,52 @@ function validatePasswordRules(password) {
   if (!/[a-zA-Z]/.test(password) || !/[0-9]/.test(password)) {
     return 'A senha deve conter pelo menos uma letra e um número.';
   }
-  const weak = ['12345678', 'password', 'admin123', 'admin@123', 'senha123'];
+  const weak = [
+    // Suas originais
+    '12345678', 'password', 'admin123', 'admin@123', 'senha123',
+
+    // Sequências numéricas
+    '123456', '1234567', '123456789', '1234567890',
+    '01234567', '0123456789',
+    '87654321', '987654321', '0987654321',
+    '00000000', '11111111', '22222222', '33333333', '44444444',
+    '55555555', '66666666', '77777777', '88888888', '99999999',
+    '123123', '123123123', '11223344', '12121212', '10203040',
+
+    // Sequências de teclado
+    'qwerty', 'qwerty123', 'qwertyui', 'qwertyuiop',
+    'asdfgh', 'asdfghjk', 'asdfghjkl',
+    'zxcvbn', 'zxcvbnm',
+    '1q2w3e4r', '1q2w3e4r5t', '1qaz2wsx', 'qazwsxedc',
+
+    // Variações de "senha" e "password"
+    'senha', 'senha1', 'senha12', 'senha1234', 'senha@123', 'senha#123',
+    'senhasenha', 'minhasenha', 'suasenha', 'novasenha',
+    'trocar123', 'mudar123', 'alterar123',
+    'password1', 'password123', 'password@123', 'passw0rd', 'p@ssword', 'p@ssw0rd',
+
+    // Cargos, acessos e termos genéricos
+    'admin', 'admin1', 'admin1234', 'admin#123', 'administrador', 'administrator',
+    'root', 'root123', 'master', 'master123', 'master@123',
+    'gerente', 'gerente123', 'supervisor', 'diretor',
+    'usuario', 'usuario123', 'user', 'user123',
+    'acesso', 'acesso123', 'acesso@123',
+    'sistema', 'sistema123', 'sistema@123',
+    'login', 'login123', 'teste', 'teste123', 'suporte', 'support',
+
+    // Contexto de loja, assistência técnica e marcas do sistema
+    'loja', 'loja123', 'loja@123', 'minhaloja',
+    'caixa', 'caixa123', 'vendas', 'vendas123', 'balcao123',
+    'tecnico', 'tecnico123', 'tecnico@123',
+    'assistencia', 'assistencia123', 'reparo123',
+    'celular', 'celular123', 'smartphone', 'informatica',
+    'itech', 'itech123', 'itech@123', 'itech2025', 'itech2026', 'pulse123',
+
+    // Padrões brasileiros muito usados
+    'brasil', 'brasil123', 'brasil@123',
+    'mudar@123', 'trocar@123', 'empresa123', 'empresa@123',
+    'abc12345', 'abcd1234', 'abcdef', 'abcdefgh', 'a1b2c3d4'
+  ];
   if (weak.includes(password.toLowerCase())) {
     return 'Esta senha é muito simples. Escolha uma senha mais forte.';
   }
@@ -493,17 +538,21 @@ router.post('/stores/:id/activate', async (req, res) => {
 router.post('/stores/:id/suspend', async (req, res) => {
   try {
     await ensureStoreSuspensionColumns();
-    const store = await db.queryOne('SELECT * FROM stores WHERE id = $1', [req.params.id]);
-    if (!store) return res.status(404).json({ error: 'Loja não encontrada.' });
+    const storeId = Number(req.params.id);
+    const updated = await db.transaction(async (tx) => {
+      const store = await tx.queryOne('SELECT * FROM stores WHERE id = $1', [storeId]);
+      if (!store) {
+        const error = new Error('Loja não encontrada.');
+        error.statusCode = 404;
+        throw error;
+      }
 
-    const rawReason = (req.body.reason || req.body.notes || 'Suspensão administrativa').trim();
-    const rawNotes = (req.body.notes && req.body.notes !== rawReason) ? req.body.notes.trim() : '';
-    const finalReason = rawNotes ? `${rawReason} — ${rawNotes}` : rawReason;
-    const nowIso = new Date().toISOString();
-    const adminId = req.platformAdmin?.id || null;
-    const adminName = req.platformAdmin?.name || 'Administrador da Plataforma';
-
-    await db.transaction(async (tx) => {
+      const rawReason = (req.body.reason || req.body.notes || 'Suspensão administrativa').trim();
+      const rawNotes = (req.body.notes && req.body.notes !== rawReason) ? req.body.notes.trim() : '';
+      const finalReason = rawNotes ? `${rawReason} — ${rawNotes}` : rawReason;
+      const nowIso = new Date().toISOString();
+      const adminId = req.platformAdmin?.id || null;
+      const adminName = req.platformAdmin?.name || 'Administrador da Plataforma';
       await tx.execute(`
         UPDATE stores
         SET status = 'suspended',
@@ -513,6 +562,14 @@ router.post('/stores/:id/suspend', async (req, res) => {
             updated_at = CURRENT_TIMESTAMP
         WHERE id = $4
       `, [nowIso, finalReason, adminName, store.id]);
+      const persisted = await tx.queryOne('SELECT * FROM stores WHERE id = $1', [store.id]);
+      if (!persisted || persisted.status !== 'suspended' ||
+        persisted.suspended_at !== nowIso || persisted.suspension_reason !== finalReason ||
+        persisted.suspended_by_name !== adminName) {
+        const error = new Error(`Não foi possível confirmar a persistência da suspensão da loja ${store.id}.`);
+        error.code = 'STORE_SUSPENSION_PERSISTENCE_FAILED';
+        throw error;
+      }
 
       await tx.execute(`
         INSERT INTO store_subscription_history (
@@ -526,14 +583,14 @@ router.post('/stores/:id/suspend', async (req, res) => {
         adminId,
         adminName
       ]);
-    });
 
-    const updated = await db.queryOne('SELECT * FROM stores WHERE id = $1', [store.id]);
+      return persisted;
+    });
     delete updated.owner_password_hash;
     res.json({ success: true, store: updated });
   } catch (err) {
     console.error('[PLATFORM_SUSPEND_STORE_ERROR]', err);
-    res.status(400).json({ error: err.message || 'Erro ao suspender loja.' });
+    res.status(err.statusCode || 500).json({ error: err.message || 'Erro ao suspender loja.', code: err.code });
   }
 });
 
@@ -543,25 +600,28 @@ router.post('/stores/:id/suspend', async (req, res) => {
 router.post('/stores/:id/reactivate', async (req, res) => {
   try {
     await ensureStoreSuspensionColumns();
-    const store = await db.queryOne('SELECT * FROM stores WHERE id = $1', [req.params.id]);
-    if (!store) return res.status(404).json({ error: 'Loja não encontrada.' });
-
-    const rawDueDate = req.body.dueDate || req.body.due_date;
-    const { notes } = req.body;
-
-    let finalDueDate = rawDueDate || store.due_date;
-    if (!rawDueDate) {
-      const today = new Date().toISOString().slice(0, 10);
-      if (!finalDueDate || finalDueDate < today) {
-        const d = new Date();
-        d.setDate(d.getDate() + 30);
-        finalDueDate = d.toISOString().slice(0, 10);
+    const storeId = Number(req.params.id);
+    const updated = await db.transaction(async (tx) => {
+      const store = await tx.queryOne('SELECT * FROM stores WHERE id = $1', [storeId]);
+      if (!store) {
+        const error = new Error('Loja não encontrada.');
+        error.statusCode = 404;
+        throw error;
       }
-    }
-    const adminId = req.platformAdmin?.id || null;
-    const adminName = req.platformAdmin?.name || 'Administrador da Plataforma';
 
-    await db.transaction(async (tx) => {
+      const rawDueDate = req.body.dueDate || req.body.due_date;
+      const { notes } = req.body;
+      let finalDueDate = rawDueDate || store.due_date;
+      if (!rawDueDate) {
+        const today = new Date().toISOString().slice(0, 10);
+        if (!finalDueDate || finalDueDate < today) {
+          const d = new Date();
+          d.setDate(d.getDate() + 30);
+          finalDueDate = d.toISOString().slice(0, 10);
+        }
+      }
+      const adminId = req.platformAdmin?.id || null;
+      const adminName = req.platformAdmin?.name || 'Administrador da Plataforma';
       await tx.execute(`
         UPDATE stores
         SET status = 'active',
@@ -572,6 +632,13 @@ router.post('/stores/:id/reactivate', async (req, res) => {
             updated_at = CURRENT_TIMESTAMP
         WHERE id = $2
       `, [finalDueDate, store.id]);
+      const persisted = await tx.queryOne('SELECT * FROM stores WHERE id = $1', [store.id]);
+      if (!persisted || persisted.status !== 'active' || persisted.due_date !== finalDueDate ||
+        persisted.suspended_at != null || persisted.suspension_reason != null || persisted.suspended_by_name != null) {
+        const error = new Error(`Não foi possível confirmar a persistência da reativação da loja ${store.id}.`);
+        error.code = 'STORE_REACTIVATION_PERSISTENCE_FAILED';
+        throw error;
+      }
 
       await tx.execute(`
         INSERT INTO store_subscription_history (
@@ -588,14 +655,14 @@ router.post('/stores/:id/reactivate', async (req, res) => {
         adminId,
         adminName
       ]);
-    });
 
-    const updated = await db.queryOne('SELECT * FROM stores WHERE id = $1', [store.id]);
+      return persisted;
+    });
     delete updated.owner_password_hash;
     res.json({ success: true, store: updated });
   } catch (err) {
     console.error('[PLATFORM_REACTIVATE_STORE_ERROR]', err);
-    res.status(400).json({ error: err.message || 'Erro ao reativar loja.' });
+    res.status(err.statusCode || 500).json({ error: err.message || 'Erro ao reativar loja.', code: err.code });
   }
 });
 
@@ -716,12 +783,12 @@ async function executeDeleteStore(storeId, store, adminId, adminName, tx = db) {
   if (storeNoteRows.length > 0) {
     const noteIds = storeNoteRows.map(n => n.id);
     const ph = noteIds.map((_, i) => `$${i + 1}`).join(',');
-    await tx.execute(`DELETE FROM note_checklists WHERE note_id IN (${ph})`, ...noteIds);
-    await tx.execute(`DELETE FROM note_attachments WHERE note_id IN (${ph})`, ...noteIds);
-    await tx.execute(`DELETE FROM note_reminders WHERE note_id IN (${ph})`, ...noteIds);
-    await tx.execute(`DELETE FROM note_labels WHERE note_id IN (${ph})`, ...noteIds);
-    await tx.execute(`DELETE FROM favorite_notes WHERE note_id IN (${ph})`, ...noteIds);
-    await tx.execute(`DELETE FROM pinned_notes WHERE note_id IN (${ph})`, ...noteIds);
+    await tx.execute(`DELETE FROM note_checklists WHERE note_id IN (${ph})`, noteIds);
+    await tx.execute(`DELETE FROM note_attachments WHERE note_id IN (${ph})`, noteIds);
+    await tx.execute(`DELETE FROM note_reminders WHERE note_id IN (${ph})`, noteIds);
+    await tx.execute(`DELETE FROM note_labels WHERE note_id IN (${ph})`, noteIds);
+    await tx.execute(`DELETE FROM favorite_notes WHERE note_id IN (${ph})`, noteIds);
+    await tx.execute(`DELETE FROM pinned_notes WHERE note_id IN (${ph})`, noteIds);
   }
   await tx.execute('DELETE FROM notes WHERE store_id = $1', [storeId]);
   await tx.execute('DELETE FROM labels WHERE store_id = $1', [storeId]);
@@ -749,7 +816,7 @@ async function executeDeleteStore(storeId, store, adminId, adminName, tx = db) {
   if (storeUserRows.length > 0) {
     const uIds = storeUserRows.map(u => u.id);
     const ph = uIds.map((_, i) => `$${i + 1}`).join(',');
-    await tx.execute(`DELETE FROM password_reset_tokens WHERE target_type = 'user' AND target_id IN (${ph})`, ...uIds);
+    await tx.execute(`DELETE FROM password_reset_tokens WHERE target_type = 'user' AND target_id IN (${ph})`, uIds);
   }
   if (store.owner_email) {
     await tx.execute("DELETE FROM password_reset_tokens WHERE (target_type = 'owner' AND target_id = $1) OR email = $2", [storeId, store.owner_email]);
