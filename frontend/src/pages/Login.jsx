@@ -509,7 +509,8 @@ export default function Login() {
             <div className="w-full flex flex-col items-center">
               <div
                 ref={googleButtonRef}
-                className={`w-full flex justify-center min-h-[44px] rounded-full overflow-hidden ${loading ? 'pointer-events-none opacity-50' : ''}`}
+                style={{ clipPath: 'inset(1px round 9999px)', colorScheme: 'dark' }}
+                className={`w-fit mx-auto flex justify-center min-h-[42px] rounded-full overflow-hidden focus-within:ring-2 focus-within:ring-[#FFBE0B] ${loading ? 'pointer-events-none opacity-50' : ''}`}
               />
               {!googleReady && (
                 <p className="mt-2 text-xs text-gray-500">
