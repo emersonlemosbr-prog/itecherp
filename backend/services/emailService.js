@@ -12,6 +12,23 @@ const { Resend } = require('resend');
 
 let resendClient = null;
 
+function formatResendError(err) {
+  if (!err) return 'unknown_error';
+  const details = {
+    name: err.name || null,
+    message: err.message ? String(err.message).slice(0, 300) : null,
+    statusCode: err.statusCode ?? null,
+    status: err.status ?? null,
+    code: err.code ?? null,
+    cause: err.cause ? String(err.cause?.message || err.cause).slice(0, 200) : null,
+    responseData: err.response?.data ? String(JSON.stringify(err.response.data)).slice(0, 300) : null,
+  };
+  return Object.entries(details)
+    .filter(([, v]) => v !== null && v !== undefined && v !== '')
+    .map(([k, v]) => `${k}=${v}`)
+    .join(' | ');
+}
+
 function getResendClient() {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey || !apiKey.trim()) {
@@ -83,10 +100,7 @@ async function sendEmail({ to, subject, html, text, from }) {
     const response = await client.emails.send(payload);
 
     if (response.error) {
-      console.error('[EMAIL_SERVICE_RESEND_ERROR] Erro retornado pela API do Resend:', {
-        message: response.error.message,
-        name: response.error.name
-      });
+      console.error('[EMAIL_SERVICE_RESEND_ERROR] Erro retornado pela API do Resend:', formatResendError(response.error));
       return {
         success: false,
         error: response.error.message || 'Falha ao enviar e-mail via Resend'
@@ -99,10 +113,7 @@ async function sendEmail({ to, subject, html, text, from }) {
       id: response.data?.id
     };
   } catch (err) {
-    console.error('[EMAIL_SERVICE_UNEXPECTED_ERROR] Exceção na comunicação com o Resend:', {
-      message: err.message,
-      code: err.code
-    });
+    console.error('[EMAIL_SERVICE_UNEXPECTED_ERROR] Exceção na comunicação com o Resend:', formatResendError(err));
     return {
       success: false,
       error: 'Erro de comunicação com o provedor de e-mail.'
