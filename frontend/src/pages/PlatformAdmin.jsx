@@ -1494,7 +1494,7 @@ export default function PlatformAdmin() {
                   type="text"
                   required
                   value={deleteConfirmText}
-                  onChange={(e) => setDeleteConfirmText(e.target.value)}
+                  onChange={(e) => setDeleteConfirmText(e.target.value.toUpperCase())}
                   placeholder="EXCLUIR"
                   autoComplete="off"
                   className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white font-mono uppercase tracking-wider focus:outline-none focus:ring-2 focus:ring-rose-500"
@@ -1504,14 +1504,17 @@ export default function PlatformAdmin() {
               <div className="pt-2 flex gap-3">
                 <button
                   type="button"
-                  onClick={() => setModalType(null)}
+                  onClick={() => {
+                    setModalType(null)
+                    setDeleteConfirmText('')
+                  }}
                   className="flex-1 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  disabled={deleteConfirmText !== 'EXCLUIR' || actionLoading}
+                  disabled={deleteConfirmText.trim() !== 'EXCLUIR' || actionLoading}
                   className="flex-1 py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-lg shadow-rose-600/25 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   {actionLoading ? 'Excluindo...' : 'Excluir Definitivamente'}
@@ -1908,7 +1911,7 @@ export default function PlatformAdmin() {
                   type="text"
                   required
                   value={bulkDeleteConfirmText}
-                  onChange={(e) => setBulkDeleteConfirmText(e.target.value)}
+                  onChange={(e) => setBulkDeleteConfirmText(e.target.value.toUpperCase())}
                   placeholder="EXCLUIR"
                   autoComplete="off"
                   className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white font-mono uppercase tracking-wider focus:outline-none focus:ring-2 focus:ring-rose-500"
@@ -1925,7 +1928,7 @@ export default function PlatformAdmin() {
                 </button>
                 <button
                   type="submit"
-                  disabled={bulkDeleteConfirmText !== 'EXCLUIR' || actionLoading}
+                  disabled={bulkDeleteConfirmText.trim() !== 'EXCLUIR' || actionLoading}
                   className="flex-1 py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-lg shadow-rose-600/25 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   {actionLoading ? 'Excluindo Lojas...' : `Excluir ${selectedIds.length} Lojas`}
