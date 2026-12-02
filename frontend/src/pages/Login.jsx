@@ -99,12 +99,21 @@ export default function Login() {
     setLoading(true)
     try {
       const email = identifier.trim()
-      await api.post('/auth/register-store', {
+      const { data } = await api.post('/auth/register-store', {
         storeName: storeName.trim(),
         email,
         erpPassword: password,
         confirmErpPassword: confirmPassword,
       })
+      if (data?.requiresActivation) {
+        setSuccessMsg(
+          data.message || 'Cadastro realizado! Enviamos um e-mail com o link para ativar sua conta.'
+        )
+        setMode('login')
+        setPassword('')
+        setConfirmPassword('')
+        return
+      }
       try {
         await login(email, password)
         navigate('/dashboard', { replace: true })

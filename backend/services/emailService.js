@@ -142,8 +142,101 @@ function getOfficialLogoUrl() {
   return `${getAppBaseUrl()}/itechcloud-logo-horizontal.png`;
 }
 
+/**
+ * Envia o e-mail de boas-vindas e (quando aplicável) ativação de conta.
+ */
+async function sendWelcomeActivationEmail({ to, name, storeName, activationUrl, requiresActivation = true }) {
+  const safeName = (name || storeName || 'lojista').replace(/[<>&"']/g, '');
+  const logoUrl = getOfficialLogoUrl();
+  const baseUrl = getAppBaseUrl();
+  const targetUrl = requiresActivation ? activationUrl : `${baseUrl}/login`;
+  const ctaLabel = requiresActivation ? 'ATIVAR MINHA CONTA' : 'ACESSAR MINHA CONTA';
+  const subject = requiresActivation
+    ? 'Bem-vindo ao iTech Cloud! Ative sua conta.'
+    : 'Bem-vindo ao iTech Cloud!';
+
+  const actionText = requiresActivation
+    ? 'Para concluir seu cadastro, clique no botão abaixo e ative sua conta.'
+    : 'Sua conta já foi verificada com segurança via Google e seu teste grátis de 15 dias está ativo.';
+
+  const expiryNotice = requiresActivation
+    ? '<p style="margin:20px 0 0;font-size:12px;line-height:1.5;color:#9CA3AF;">Este link de ativação é válido por 24 horas e pode ser utilizado apenas uma vez.</p>'
+    : '';
+
+  const html = `
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${subject}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#0A0A0A;font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#FFFFFF;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#0A0A0A;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background-color:#111111;border:1px solid rgba(255,255,255,0.08);border-radius:16px;overflow:hidden;">
+          <tr>
+            <td align="center" style="padding:32px 24px 16px;">
+              <img src="${logoUrl}" alt="iTech Cloud" style="max-width:220px;height:auto;display:block;border:0;" />
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:16px 32px 32px;">
+              <p style="margin:0 0 16px;font-size:16px;line-height:1.6;color:#FFFFFF;font-weight:600;">
+                Olá, ${safeName}!
+              </p>
+              <p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#D1D5DB;">
+                Seja bem-vindo ao <strong style="color:#FFBE0B;">iTech Cloud</strong>!
+              </p>
+              <p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#D1D5DB;">
+                Sua jornada para administrar sua assistência técnica de forma mais simples e profissional começa agora.
+              </p>
+              <p style="margin:0 0 28px;font-size:15px;line-height:1.6;color:#D1D5DB;">
+                ${actionText}
+              </p>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+                <tr>
+                  <td align="center">
+                    <a href="${targetUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;background-color:#FFBE0B;color:#0A0A0A;font-size:14px;font-weight:700;text-decoration:none;padding:14px 28px;border-radius:9999px;letter-spacing:0.4px;">
+                      ${ctaLabel}
+                    </a>
+                  </td>
+                </tr>
+              </table>
+              ${expiryNotice}
+              <p style="margin:24px 0 0;font-size:14px;line-height:1.6;color:#D1D5DB;">
+                Estamos felizes em ter você conosco!
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`.trim();
+
+  const text = [
+    `Olá, ${safeName}!`,
+    '',
+    'Seja bem-vindo ao iTech Cloud!',
+    '',
+    'Sua jornada para administrar sua assistência técnica de forma mais simples e profissional começa agora.',
+    '',
+    actionText,
+    '',
+    `${ctaLabel}: ${targetUrl}`,
+    '',
+    'Estamos felizes em ter você conosco!'
+  ].join('\n');
+
+  return sendEmail({ to, subject, html, text });
+}
+
 module.exports = {
   sendEmail,
+  sendWelcomeActivationEmail,
   getResendClient,
   getAppBaseUrl,
   getOfficialLogoUrl

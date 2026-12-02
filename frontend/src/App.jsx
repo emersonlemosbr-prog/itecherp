@@ -15,6 +15,7 @@ const PendingActivation = lazy(() => import('./pages/PendingActivation'))
 const SuspendedStore = lazy(() => import('./pages/SuspendedStore'))
 const ForgotPassword = lazy(() => import('./pages/ForgotPassword'))
 const ResetPassword = lazy(() => import('./pages/ResetPassword'))
+const ActivateAccount = lazy(() => import('./pages/ActivateAccount'))
 const PlatformAdmin = lazy(() => import('./pages/PlatformAdmin'))
 const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy'))
 
@@ -125,6 +126,7 @@ export default function App() {
         <Route path="/recuperar-senha" element={<ForgotPassword />} />
         <Route path="/redefinir-senha" element={<ResetPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/ativar-conta" element={<ActivateAccount />} />
         <Route path="/admin-plataforma" element={<PlatformAdmin />} />
         <Route path="/politica-privacidade" element={<PrivacyPolicy />} />
 

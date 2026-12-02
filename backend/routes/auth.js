@@ -15,10 +15,94 @@ const {
 } = require('../services/multiTenantService');
 const googleAuthService = require('../services/googleAuthService');
 const { renderPasswordResetEmail } = require('../templates/passwordResetEmail');
-const { sendEmail, getAppBaseUrl, getOfficialLogoUrl } = require('../services/emailService');
+const { sendEmail, sendWelcomeActivationEmail, getAppBaseUrl, getOfficialLogoUrl } = require('../services/emailService');
 
 const loginRateLimitService = require('../services/loginRateLimitService');
 const router = express.Router();
+
+let emailVerificationSchemaPromise = null;
+async function ensureEmailVerificationSchema() {
+  if (emailVerificationSchemaPromise) return emailVerificationSchemaPromise;
+  emailVerificationSchemaPromise = (async () => {
+    const addColPrefix = db.isSqlite ? 'ALTER TABLE users ADD COLUMN' : 'ALTER TABLE users ADD COLUMN IF NOT EXISTS';
+    try {
+      await db.execute(`${addColPrefix} email_verified_at ${db.isSqlite ? 'TEXT' : 'TIMESTAMPTZ'}`);
+    } catch (err) {
+      if (!db.isSqlite) {
+        console.error('[EMAIL_VERIFICATION_SCHEMA_ERROR] email_verified_at:', err.message);
+        throw err;
+      }
+    }
+    try {
+      await db.execute(`${addColPrefix} requires_email_verification INTEGER NOT NULL DEFAULT 0`);
+    } catch (err) {
+      if (!db.isSqlite) {
+        console.error('[EMAIL_VERIFICATION_SCHEMA_ERROR] requires_email_verification:', err.message);
+        throw err;
+      }
+    }
+    if (db.isSqlite) {
+      await db.execute(`
+        CREATE TABLE IF NOT EXISTS account_activation_tokens (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          store_id INTEGER REFERENCES stores(id) ON DELETE CASCADE,
+          token_hash TEXT NOT NULL UNIQUE,
+          expires_at TEXT NOT NULL,
+          used_at TEXT,
+          created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+      `);
+    } else {
+      await db.execute(`
+        CREATE TABLE IF NOT EXISTS account_activation_tokens (
+          id SERIAL PRIMARY KEY,
+          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          store_id INTEGER REFERENCES stores(id) ON DELETE CASCADE,
+          token_hash TEXT NOT NULL UNIQUE,
+          expires_at TIMESTAMPTZ NOT NULL,
+          used_at TIMESTAMPTZ,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+      `);
+    }
+  })().catch((err) => {
+    emailVerificationSchemaPromise = null;
+    throw err;
+  });
+  return emailVerificationSchemaPromise;
+}
+
+async function createAndSendActivationToken({ userId, storeId, email, name, storeName }) {
+  const rawToken = crypto.randomBytes(32).toString('hex');
+  const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+  const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+
+  await db.execute(
+    'DELETE FROM account_activation_tokens WHERE user_id = $1 AND used_at IS NULL',
+    [userId]
+  );
+  await db.execute(
+    `INSERT INTO account_activation_tokens (user_id, store_id, token_hash, expires_at)
+     VALUES ($1, $2, $3, $4)`,
+    [userId, storeId || null, tokenHash, expiresAt]
+  );
+
+  const activationUrl = `${getAppBaseUrl()}/ativar-conta?token=${rawToken}`;
+  try {
+    const emailResult = await sendWelcomeActivationEmail({
+      to: email,
+      name,
+      storeName,
+      activationUrl,
+      requiresActivation: true,
+    });
+    return { sent: Boolean(emailResult?.success), simulated: Boolean(emailResult?.simulated) };
+  } catch (err) {
+    console.error('[ACTIVATION_EMAIL_ERROR] Falha ao enviar e-mail de ativação:', err.message);
+    return { sent: false, simulated: false };
+  }
+}
 
 // Proteção persistente (IP + conta normalizada) contra força bruta no login
 async function loginRateLimit(req, res, next) {
@@ -139,6 +223,8 @@ router.post('/register-store', async (req, res) => {
       return res.status(400).json({ error: 'A senha do ERP deve ter no mínimo 6 caracteres.' });
     }
 
+    await ensureEmailVerificationSchema();
+
     const created = await createStoreWithInitialData({
       storeName: finalStoreName,
       ownerName: finalOwnerName,
@@ -150,9 +236,26 @@ router.post('/register-store', async (req, res) => {
       erpPassword: finalErpPassword
     });
 
+    await db.execute(
+      'UPDATE users SET requires_email_verification = 1, email_verified_at = NULL WHERE id = $1',
+      [created.userId]
+    );
+
+    const activationDispatch = await createAndSendActivationToken({
+      userId: created.userId,
+      storeId: created.storeId,
+      email: finalEmail,
+      name: created.ownerName || created.storeName,
+      storeName: created.storeName,
+    });
+
     res.status(201).json({
       success: true,
-      message: 'Cadastro realizado com sucesso! Sua loja está aguardando ativação pela nossa equipe.',
+      requiresActivation: true,
+      activationEmailSent: activationDispatch.sent,
+      message: activationDispatch.sent
+        ? 'Cadastro realizado com sucesso! Enviamos um e-mail com o link para ativar sua conta.'
+        : 'Cadastro realizado com sucesso! Não foi possível enviar o e-mail agora; você pode solicitar o reenvio na tela de login.',
       store: {
         id: created.storeId,
         name: created.storeName,
@@ -400,6 +503,20 @@ router.post('/google', async (req, res) => {
         process.env.JWT_SECRET,
         { expiresIn: '12h' }
       );
+
+      await ensureEmailVerificationSchema();
+      await db.execute(
+        'UPDATE users SET email_verified_at = CURRENT_TIMESTAMP, requires_email_verification = 0 WHERE id = $1',
+        [createdUser.id]
+      );
+      sendWelcomeActivationEmail({
+        to: email,
+        name: createdUser.full_name || name || createdStore.name,
+        storeName: createdStore.name,
+        requiresActivation: false,
+      }).catch((mailErr) => {
+        console.error('[GOOGLE_WELCOME_EMAIL_ERROR]', mailErr.message);
+      });
 
       return res.status(201).json({
         status: 'authenticated',
@@ -753,6 +870,15 @@ router.post('/login', loginRateLimit, async (req, res) => {
       return res.status(401).json({ error: 'Usuário ou senha inválidos.' });
     }
 
+    await ensureEmailVerificationSchema();
+    if (Number(user.requires_email_verification) === 1 && !user.email_verified_at && !user.google_id) {
+      return res.status(403).json({
+        error: 'Sua conta ainda não foi ativada. Verifique seu e-mail para ativar sua conta ou solicite um novo link.',
+        code: 'EMAIL_NOT_VERIFIED',
+        email: user.email || null,
+      });
+    }
+
     // Verificação de status e assinatura da loja (Multi-Tenant)
     let storeData = null;
     if (user.store_id) {
@@ -921,6 +1047,89 @@ router.post('/google/link', authenticate, async (req, res) => {
   } catch (err) {
     console.error('[GOOGLE_LINK_ERROR]', err);
     res.status(400).json({ error: err.message || 'Falha ao vincular conta Google.' });
+  }
+});
+
+router.post('/activate-account', async (req, res) => {
+  try {
+    await ensureEmailVerificationSchema();
+    const rawToken = (req.body?.token || '').trim();
+    if (!rawToken) {
+      return res.status(400).json({ error: 'Token de ativação não informado.' });
+    }
+
+    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+    const tokenRow = await db.queryOne(
+      'SELECT * FROM account_activation_tokens WHERE token_hash = $1',
+      [tokenHash]
+    );
+
+    if (!tokenRow) {
+      return res.status(400).json({ error: 'Link de ativação inválido.', code: 'INVALID_TOKEN' });
+    }
+
+    if (tokenRow.used_at) {
+      return res.status(400).json({ error: 'Este link de ativação já foi utilizado.', code: 'TOKEN_USED' });
+    }
+
+    if (new Date(tokenRow.expires_at).getTime() < Date.now()) {
+      return res.status(400).json({ error: 'Este link de ativação expirou. Solicite um novo e-mail.', code: 'TOKEN_EXPIRED' });
+    }
+
+    await db.transaction(async (tx) => {
+      await tx.execute(
+        'UPDATE account_activation_tokens SET used_at = CURRENT_TIMESTAMP WHERE id = $1',
+        [tokenRow.id]
+      );
+      await tx.execute(
+        'UPDATE users SET email_verified_at = CURRENT_TIMESTAMP, requires_email_verification = 0 WHERE id = $1',
+        [tokenRow.user_id]
+      );
+    });
+
+    res.json({
+      success: true,
+      message: 'Conta ativada com sucesso! Você já pode fazer login no iTech Cloud.'
+    });
+  } catch (err) {
+    console.error('[ACTIVATE_ACCOUNT_ERROR]', err);
+    res.status(500).json({ error: 'Erro ao ativar conta. Tente novamente.' });
+  }
+});
+
+router.post('/resend-activation', forgotPasswordRateLimit, async (req, res) => {
+  const genericMessage = 'Se o e-mail informado estiver pendente de ativação, enviaremos um novo link em instantes.';
+  try {
+    await ensureEmailVerificationSchema();
+    const email = (req.body?.email || '').trim().toLowerCase();
+    if (!email) {
+      return res.status(400).json({ error: 'Informe o e-mail cadastrado.' });
+    }
+
+    const user = await db.queryOne(`
+      SELECT u.id, u.full_name, u.email, u.store_id, u.requires_email_verification, u.email_verified_at,
+             s.name AS store_name, s.owner_email
+      FROM users u
+      LEFT JOIN stores s ON s.id = u.store_id
+      WHERE (LOWER(u.email) = $1 OR (u.is_master = 1 AND LOWER(s.owner_email) = $1))
+        AND u.active = 1
+      LIMIT 1
+    `, [email]);
+
+    if (user && Number(user.requires_email_verification) === 1 && !user.email_verified_at) {
+      await createAndSendActivationToken({
+        userId: user.id,
+        storeId: user.store_id,
+        email: user.email || user.owner_email || email,
+        name: user.full_name || user.store_name,
+        storeName: user.store_name,
+      });
+    }
+
+    res.json({ success: true, message: genericMessage });
+  } catch (err) {
+    console.error('[RESEND_ACTIVATION_ERROR]', err);
+    res.json({ success: true, message: genericMessage });
   }
 });
 
