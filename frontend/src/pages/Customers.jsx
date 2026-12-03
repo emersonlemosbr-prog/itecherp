@@ -317,8 +317,12 @@ export default function Customers() {
         <CustomerModal
           customer={editingCustomer}
           onClose={() => setShowModal(false)}
-          onSaved={() => {
+          onSaved={(savedCustomer) => {
             setShowModal(false)
+            if (!editingCustomer && savedCustomer?.id) {
+              navigate(`/clientes/${savedCustomer.id}`)
+              return
+            }
             load()
           }}
         />

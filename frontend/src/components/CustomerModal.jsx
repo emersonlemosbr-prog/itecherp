@@ -125,13 +125,16 @@ export default function CustomerModal({ customer, onClose, onSaved }) {
         allow_duplicate: allowDuplicate
       }
 
+      let savedCustomer = null
       if (isEdit) {
-        await api.put(`/customers/${customer.id}`, payload)
+        const { data } = await api.put(`/customers/${customer.id}`, payload)
+        savedCustomer = data?.customer || data
       } else {
-        await api.post('/customers', payload)
+        const { data } = await api.post('/customers', payload)
+        savedCustomer = data?.customer || data
       }
 
-      onSaved()
+      onSaved(savedCustomer)
     } catch (err) {
       if (err.response?.status === 409) {
         setError(err.response?.data?.error || 'Cliente duplicado identificado.')
