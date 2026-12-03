@@ -198,7 +198,7 @@ export default function ServiceOrderForm() {
       <fieldset disabled={saving} className="min-w-0 space-y-4">
       {error && <p ref={errorRef} role="alert" className="text-sm text-rose-600 bg-rose-50 dark:bg-rose-500/10 rounded-lg p-3">{error}</p>}
 
-      <div className="card p-5 space-y-3">
+      <div className="card p-5 space-y-3 overflow-visible relative z-20">
         <p className="font-semibold text-sm mb-1">Cliente</p>
         <CustomerPicker value={customer} onChange={setCustomer} />
       </div>

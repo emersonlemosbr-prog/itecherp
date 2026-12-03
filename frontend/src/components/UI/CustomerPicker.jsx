@@ -6,6 +6,7 @@ import CustomerModal from '../CustomerModal'
 export default function CustomerPicker({ value, onChange }) {
   const [q, setQ] = useState('')
   const [results, setResults] = useState([])
+  const [searching, setSearching] = useState(false)
   const [open, setOpen] = useState(false)
   const [showCreateModal, setShowCreateModal] = useState(false)
   const ref = useRef(null)
@@ -19,17 +20,29 @@ export default function CustomerPicker({ value, onChange }) {
   }, [])
 
   useEffect(() => {
-    if (!q.trim()) {
+    const term = q.trim()
+    if (!term) {
       setResults([])
+      setSearching(false)
       return
     }
+    let cancelled = false
+    setSearching(true)
     const t = setTimeout(() => {
-      api.get('/customers', { params: { q } }).then(r => {
-        const list = Array.isArray(r.data) ? r.data : (r.data?.data || [])
+      api.get('/customers', { params: { q: term } }).then(r => {
+        if (cancelled) return
+        const list = Array.isArray(r.data) ? r.data : (r.data?.data || r.data?.items || [])
         setResults(list)
-      }).catch(() => setResults([]))
+      }).catch(() => {
+        if (!cancelled) setResults([])
+      }).finally(() => {
+        if (!cancelled) setSearching(false)
+      })
     }, 250)
-    return () => clearTimeout(t)
+    return () => {
+      cancelled = true
+      clearTimeout(t)
+    }
   }, [q])
 
   return (
@@ -105,6 +118,10 @@ export default function CustomerPicker({ value, onChange }) {
                 <span className="text-[11px] font-bold text-amber-500 shrink-0">Selecionar</span>
               </button>
             ))
+          ) : searching ? (
+            <div className="p-3 text-center text-xs text-slate-400">
+              Buscando clientes...
+            </div>
           ) : (
             <div className="p-3 text-center text-xs text-slate-400 space-y-2">
               <p>{q.trim() ? 'Nenhum cliente encontrado com este termo.' : 'Digite para buscar um cliente existente.'}</p>
