@@ -157,7 +157,7 @@ export default function CustomerModal({ customer, onClose, onSaved }) {
             </div>
             <div>
               <h3 className="font-display font-bold text-lg text-slate-900 dark:text-white">
-                {isEdit ? 'Editar Cliente' : 'Novo Cliente — CRM'}
+                {isEdit ? 'Editar Cliente' : 'Novo Cliente'}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {isEdit ? `Atualizando cadastro do código #${customer.id}` : 'Cadastro completo e histórico unificado'}

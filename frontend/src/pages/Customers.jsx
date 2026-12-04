@@ -85,7 +85,7 @@ export default function Customers() {
       {/* Cabeçalho da Página */}
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
-          <h2 className="font-display font-bold text-xl">Clientes — CRM</h2>
+          <h2 className="font-display font-bold text-xl">Clientes</h2>
           <p className="text-sm text-slate-400">
             Base unificada de clientes, histórico de serviços e compras
           </p>
